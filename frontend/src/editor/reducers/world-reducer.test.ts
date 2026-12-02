@@ -68,16 +68,28 @@ describe("worldReducer stage-variable invariant", () => {
         setStageVariableValue(WORLDS.ROOT, sourceStageId, create.stageVariableId, "7"),
       );
       // also override a built-in so we can confirm the copy includes built-ins
-      next = reduce(
-        next,
-        setStageVariableValue(WORLDS.ROOT, sourceStageId, "wrapX", "false"),
-      );
+      next = reduce(next, setStageVariableValue(WORLDS.ROOT, sourceStageId, "height", "9"));
 
       const newStageId = makeId("stage");
       next = reduce(next, createStageAction(newStageId, "Level 2"));
       expect(next.stages[newStageId].variableValues[create.stageVariableId]).to.equal("7");
+      expect(next.stages[newStageId].variableValues.height).to.equal("9");
+    });
+
+    it("starts the new stage without wrapping, even when the current stage wraps", () => {
+      const before = initialState.world as WorldMinimal;
+      const sourceStageId = Object.keys(before.stages)[0];
+      expect(before.stages[sourceStageId].variableValues.wrapX).to.equal("false");
+      expect(before.stages[sourceStageId].variableValues.wrapY).to.equal("false");
+
+      let next = reduce(before, setStageVariableValue(WORLDS.ROOT, sourceStageId, "wrapX", "true"));
+      next = reduce(next, setStageVariableValue(WORLDS.ROOT, sourceStageId, "wrapY", "true"));
+
+      const newStageId = makeId("stage");
+      next = reduce(next, createStageAction(newStageId, "Level 2"));
       expect(next.stages[newStageId].variableValues.wrapX).to.equal("false");
-      expect(next.stages[newStageId].variableValues.wrapY).to.equal("true");
+      expect(next.stages[newStageId].variableValues.wrapY).to.equal("false");
+      expect(next.stages[sourceStageId].variableValues.wrapX).to.equal("true");
     });
   });
 

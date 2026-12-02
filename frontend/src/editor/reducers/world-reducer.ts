@@ -1,12 +1,16 @@
 /* eslint no-param-reassign: 0 */
 import u from "updeep";
 
+import initialStateStage from "./initial-state-stage";
 import stageCollectionReducer from "./stage-collection-reducer";
 
 import { EditorState, World, WorldMinimal } from "../../types";
 import { Actions } from "../actions";
 import * as Types from "../constants/action-types";
-import { isBuiltinStageVariableId } from "../utils/builtin-stage-variables";
+import {
+  BUILTIN_STAGE_VARIABLE_IDS,
+  isBuiltinStageVariableId,
+} from "../utils/builtin-stage-variables";
 import { getCurrentStageForWorld } from "../utils/selectors";
 import WorldOperator, { rewindWorldToStart } from "../utils/world-operator";
 
@@ -86,14 +90,20 @@ export default function worldReducer(
       // stage. Make the new stage inherit the currently-selected stage's
       // variableValues so Level 2 starts "like Level 1". The source stage is
       // guaranteed to have every defined variable populated (invariant), so
-      // a straight copy upholds the invariant for the new stage too.
+      // a straight copy upholds the invariant for the new stage too. Wrapping
+      // is the exception: like a new game's first level, a new level starts
+      // without it.
       const sourceStage = getCurrentStageForWorld(state);
       if (!sourceStage) return state;
       return u(
         {
           stages: {
             [action.stageId]: {
-              variableValues: u.constant({ ...sourceStage.variableValues }),
+              variableValues: u.constant({
+                ...sourceStage.variableValues,
+                [BUILTIN_STAGE_VARIABLE_IDS.wrapX]: initialStateStage.variableValues.wrapX,
+                [BUILTIN_STAGE_VARIABLE_IDS.wrapY]: initialStateStage.variableValues.wrapY,
+              }),
             },
           },
         },
