@@ -649,6 +649,70 @@ describe("Worlds API", () => {
       expect(after.unsavedData).to.deep.equal({ draft: true });
     });
 
+    it("keeps a draft newer than the last save when the game is published or its info edited", async () => {
+      const { user, authHeader } = await createTestUser("testuser", "password123");
+      const worldRepo = AppDataSource.getRepository(World);
+      const world = await worldRepo.save({
+        name: "Maze",
+        thumbnail: "#",
+        userId: user.id,
+        data: { saved: true },
+      });
+      const savedAt = new Date("2024-01-02T03:04:05.000Z");
+      await worldRepo.update(world.id, { updatedAt: savedAt });
+      await request(app)
+        .put(`/worlds/${world.id}?action=saveDraft`)
+        .set("Authorization", authHeader)
+        .send({ data: { draft: true } })
+        .expect(200);
+
+      // None of these change the game, so the draft is still offered.
+      await request(app)
+        .post(`/worlds/${world.id}/publish`)
+        .set("Authorization", authHeader)
+        .send({})
+        .expect(200);
+      await request(app)
+        .put(`/worlds/${world.id}/publish`)
+        .set("Authorization", authHeader)
+        .send({ name: "Maze!", description: "Find the exit" })
+        .expect(200);
+      await request(app)
+        .delete(`/worlds/${world.id}/publish`)
+        .set("Authorization", authHeader)
+        .expect(200);
+
+      const after = await worldRepo.findOneByOrFail({ id: world.id });
+      expect(after.name).to.equal("Maze!");
+      expect(after.updatedAt.toISOString()).to.equal(savedAt.toISOString());
+      expect(after.unsavedData).to.deep.equal({ draft: true });
+    });
+
+    it("sets updatedAt when a game is made and when it's saved", async () => {
+      const { authHeader } = await createTestUser("testuser", "password123");
+      const worldRepo = AppDataSource.getRepository(World);
+
+      const beforeCreate = Date.now();
+      const created = await request(app)
+        .post("/worlds")
+        .set("Authorization", authHeader)
+        .send({})
+        .expect(200);
+      const made = await worldRepo.findOneByOrFail({ id: created.body.id });
+      expect(made.updatedAt.getTime()).to.be.within(beforeCreate, Date.now());
+
+      const savedAt = new Date("2024-01-02T03:04:05.000Z");
+      await worldRepo.update(made.id, { updatedAt: savedAt });
+      const beforeSave = Date.now();
+      await request(app)
+        .put(`/worlds/${made.id}?action=save`)
+        .set("Authorization", authHeader)
+        .send({ data: { saved: true } })
+        .expect(200);
+      const saved = await worldRepo.findOneByOrFail({ id: made.id });
+      expect(saved.updatedAt.getTime()).to.be.within(beforeSave, Date.now());
+    });
+
     it("should delete the world on discard when it was never committed", async () => {
       const { user, authHeader } = await createTestUser("testuser", "password123");
 
