@@ -14,7 +14,7 @@ import { upsertCharacter } from "../../actions/characters-actions";
 import { editRuleRecording } from "../../actions/recording-actions";
 import { selectRule, selectToolId, selectToolItem } from "../../actions/ui-actions";
 import { TOOLS } from "../../constants/constants";
-import { findRule } from "../../utils/stage-helpers";
+import { cloneRuleWithFreshIds, findRule } from "../../utils/stage-helpers";
 import { deepClone, makeId } from "../../utils/utils";
 import AddRuleButton from "./add-rule-button";
 import CommentToolButton from "./comment-tool-button";
@@ -34,21 +34,6 @@ export const RuleActionsContext = React.createContext<{
 
 // In-app clipboard for rule copy/paste, shared across mounts of the rules pane.
 let ruleClipboard: RuleTreeItem | null = null;
-
-const cloneRuleWithFreshIds = (item: RuleTreeItem): RuleTreeItem => {
-  const copy = deepClone(item);
-  const rewrite = (node: RuleTreeItem) => {
-    node.id = makeId("rule");
-    if (node.type === "group-flow" && node.check) {
-      node.check.id = `${node.id}-check`;
-    }
-    if ("rules" in node) {
-      node.rules.forEach(rewrite);
-    }
-  };
-  rewrite(copy);
-  return copy;
-};
 
 const scrollRuleFullyIntoView = (container: HTMLElement, ruleId: string | null) => {
   const rule = Array.from(container.querySelectorAll<HTMLElement>("[data-rule-id]")).find(
@@ -383,7 +368,9 @@ export const ContainerPaneRules = ({
       throw new Error(`Parent rules are not rule containers`);
     }
 
-    const copyOfRule = { ...sourceRule, id: makeId("rule") };
+    // Deep copy with fresh ids for nested rules and the "When" check, so the
+    // copy can be edited without changing the original.
+    const copyOfRule = cloneRuleWithFreshIds(sourceRule);
     if ("name" in copyOfRule) {
       copyOfRule.name = `${copyOfRule.name} Copy`;
     }

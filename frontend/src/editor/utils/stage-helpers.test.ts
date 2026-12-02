@@ -1,5 +1,15 @@
 import { expect } from "chai";
-import { Actor, ActorTransform, Character, Characters, Globals, RuleExtent } from "../../types";
+import {
+  Actor,
+  ActorTransform,
+  Character,
+  Characters,
+  Globals,
+  Rule,
+  RuleExtent,
+  RuleTreeFlowItem,
+  RuleTreeItem,
+} from "../../types";
 import {
   actorFilledPoints,
   actorFillsPoint,
@@ -7,6 +17,7 @@ import {
   appearanceConstantForComparator,
   applyTransformOperation,
   applyVariableOperation,
+  cloneRuleWithFreshIds,
   comparatorMatches,
   findRule,
   getVariableValue,
@@ -1203,6 +1214,72 @@ describe("stage-helpers", () => {
       const node = { rules: [] };
       const [found, ,] = findRule(node, "rule1");
       expect(found).to.be.null;
+    });
+  });
+
+  describe("cloneRuleWithFreshIds", () => {
+    const extent = { xmin: 0, xmax: 0, ymin: 0, ymax: 0, ignored: {} };
+    const makeBox = (): RuleTreeFlowItem => ({
+      id: "box",
+      type: "group-flow",
+      name: "Chase Right",
+      behavior: "first",
+      check: { id: "box-check", mainActorId: "a", conditions: [], actors: {}, extent },
+      rules: [
+        {
+          id: "inner",
+          type: "rule",
+          name: "Step",
+          mainActorId: "a",
+          conditions: [],
+          actors: {},
+          actions: [],
+          extent,
+        },
+        {
+          id: "inner-box",
+          type: "group-flow",
+          name: "Inner",
+          behavior: "random",
+          check: { id: "inner-box-check", mainActorId: "a", conditions: [], actors: {}, extent },
+          rules: [{ id: "note", type: "comment", text: "hi" }],
+        },
+      ],
+    });
+
+    it("gives the box, its check, and every nested item a fresh id", () => {
+      const original = makeBox();
+      const copy = cloneRuleWithFreshIds(original);
+      const ids = (item: RuleTreeItem): string[] => [
+        item.id,
+        ...(item.type === "group-flow" && item.check ? [item.check.id] : []),
+        ...("rules" in item ? item.rules.flatMap(ids) : []),
+      ];
+      const originalIds = ids(original);
+      const copyIds = ids(copy);
+      expect(copyIds).to.have.length(originalIds.length);
+      copyIds.forEach((id) => expect(originalIds).not.to.include(id));
+      expect(new Set(copyIds).size).to.equal(copyIds.length);
+      expect(copy.check!.id).to.equal(`${copy.id}-check`);
+      const innerBox = copy.rules[1] as RuleTreeFlowItem;
+      expect(innerBox.check!.id).to.equal(`${innerBox.id}-check`);
+    });
+
+    it("does not share objects with the original", () => {
+      const original = makeBox();
+      const copy = cloneRuleWithFreshIds(original);
+      copy.check!.conditions.push({
+        key: "k",
+        left: { constant: "1" },
+        comparator: "=",
+        right: { constant: "1" },
+        enabled: true,
+      });
+      (copy.rules[0] as Rule).name = "Changed";
+      expect(original.check!.conditions).to.have.length(0);
+      expect((original.rules[0] as Rule).name).to.equal("Step");
+      expect(original.id).to.equal("box");
+      expect(original.check!.id).to.equal("box-check");
     });
   });
 
