@@ -10,7 +10,7 @@ import {
   runScenario,
   runSimulation,
 } from "./__tests__/test-fixtures";
-import WorldOperator from "./world-operator";
+import WorldOperator, { rewindWorldToStart } from "./world-operator";
 import {
   movementOnIdleScenario,
   movementOnKeyPressScenario,
@@ -46,6 +46,7 @@ import {
 } from "./__tests__/scenarios/flow-container-scenarios";
 import { chaseGameScenario } from "./__tests__/scenarios/chase-game-scenario";
 import { scoreAccumulationScenario } from "./__tests__/scenarios/score-game-scenario";
+import { MAX_HISTORY_LENGTH } from "./world-constants";
 
 /**
  * Integration tests for the WorldOperator simulation engine.
@@ -171,6 +172,27 @@ describe("world-operator integration", () => {
 
     it("still repeats when it is the body of a loop", () => {
       runScenario(doAllGroupInsideLoopRepeatsScenario());
+    });
+  });
+
+  describe("history", () => {
+    it("keeps every tick until the limit, then the newest ones", () => {
+      const { world, characters } = movementOnIdleScenario();
+      const wrapping: World = {
+        ...world,
+        stages: {
+          [Object.keys(world.stages)[0]]: {
+            ...Object.values(world.stages)[0],
+            variableValues: { ...Object.values(world.stages)[0].variableValues, wrapX: "true" },
+          },
+        },
+      };
+      const played = runSimulation(wrapping, characters, 300);
+      expect(played.history).to.have.length(300);
+      expect(rewindWorldToStart(played, characters).stages).to.deep.equal(wrapping.stages);
+
+      const playedLonger = runSimulation(played, characters, MAX_HISTORY_LENGTH);
+      expect(playedLonger.history).to.have.length(MAX_HISTORY_LENGTH);
     });
   });
 
