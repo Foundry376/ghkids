@@ -20,6 +20,7 @@ import {
   runSimulation,
 } from "../utils/__tests__/test-fixtures";
 import { makeId } from "../utils/utils";
+import { MAX_HISTORY_LENGTH } from "../utils/world-constants";
 import { rewindWorldToStart } from "../utils/world-operator";
 import initialState from "./initial-state";
 import worldReducer from "./world-reducer";
@@ -184,5 +185,18 @@ describe("worldReducer edits after playing", () => {
     const edited = reduce(played, setStageVariableValue(WORLDS.ROOT, "stage-1", "lives", "9"));
     expect((edited as World).history).to.deep.equal([]);
     expect(saved(edited).stages["stage-1"].variableValues.lives).to.equal("9");
+  });
+
+  it("makes the edited layout the new start, even after a run longer than the history", () => {
+    const played = runSimulation(world, characters, MAX_HISTORY_LENGTH + 5);
+    expect(played.startSnapshot).not.to.equal(undefined);
+
+    const edited = reduce(played, setStageVariableValue(WORLDS.ROOT, "stage-1", "lives", "9"));
+    expect(edited).not.to.have.property("startSnapshot");
+
+    const playedAgain = runSimulation(edited as World, characters, MAX_HISTORY_LENGTH + 5);
+    const start = saved(playedAgain);
+    expect(start.stages["stage-1"].variableValues.lives).to.equal("9");
+    expect(start.globals.score.value).to.equal(String(MAX_HISTORY_LENGTH + 5));
   });
 });

@@ -48,6 +48,7 @@ type StateWithStacks = EditorState & {
 // deltas), which made every diff slow.
 const DERIVED_WORLD_KEYS = [
   "history",
+  "startSnapshot",
   "evaluatedRuleDetails",
   "evaluatedTickFrames",
   "evaluatedSounds",

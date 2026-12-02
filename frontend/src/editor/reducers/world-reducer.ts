@@ -16,8 +16,9 @@ import WorldOperator, { rewindWorldToStart } from "../utils/world-operator";
 
 /**
  * Edits to the game itself. Each one starts a new "start of the game": the
- * history recorded by playing is dropped, so stepping back (and saving, which
- * rewinds to the start) can't undo the edit.
+ * history recorded by playing (and the snapshot of where the run started) is
+ * dropped, so stepping back (and saving, which rewinds to the start) can't
+ * undo the edit.
  */
 const EDITS_THAT_CLEAR_HISTORY: string[] = [
   Types.UPSERT_ACTORS,
@@ -44,7 +45,10 @@ export default function worldReducer(
   }
 
   if (EDITS_THAT_CLEAR_HISTORY.includes(action.type)) {
-    state = Object.assign({}, state, { history: [] });
+    // The edited layout is the new start, so the snapshot of where the last
+    // run started goes too.
+    const { startSnapshot: _previousStart, ...rest } = state as World;
+    state = Object.assign({}, rest, { history: [] });
   }
 
   state = Object.assign({}, state, {
