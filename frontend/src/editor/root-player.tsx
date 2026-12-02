@@ -28,10 +28,16 @@ export const RootPlayer = ({
 }: RootPlayerProps) => {
   const editorStore = useMemo(() => {
     const migrated = applyDataMigrations(gameWorld);
-    const { world, characters, characterZOrder } = migrated.data;
+    const { world, characters, characterZOrder, ui } = migrated.data;
+    // Play at the speed the author left the game on in the editor: a game
+    // tuned to Fast plays wrong at Normal.
+    const speed = ui?.playback?.speed ?? initialState.ui.playback.speed;
     // Take the game's stages as they are: merged into the initial state's, a
     // game without the initial stage's id would gain an empty "Level 1".
-    const merged = u({ world, characters, characterZOrder }, initialState) as EditorState;
+    const merged = u(
+      { world, characters, characterZOrder, ui: { playback: { speed } } },
+      initialState,
+    ) as EditorState;
     const state: EditorState = { ...merged, world: { ...merged.world, stages: world.stages } };
     const editorStore = configureStore(withStartStageSelected(state));
     window.editorStore = editorStore;
