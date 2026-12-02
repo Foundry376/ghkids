@@ -1,4 +1,69 @@
-<!-- LAST_COMMIT: 93e145c1818768b89558bc6c91acaeab25665684 -->
+<!-- LAST_COMMIT: 4f11889f7f8511e2d8f4f2927608f24e00fe08b5 -->
+
+## [2026-12-02]
+
+Your rules can now play sounds, and any variable can be a "random" one that rolls a new number every turn, so things in your game can happen by chance. When you publish a game, it stays exactly the way you published it until you choose to update it, you can thank friends who helped in a Credits line, and you decide whether other players may copy it. Codako also works better on iPads, and lots of little bugs in recording rules, saving, and playing games are fixed.
+
+### Added
+
+- **Play Sound action**: Rules can play a sound from a built-in library of game sounds, an uploaded MP3, or a recording made with the microphone (uploading and recording need an account). Sounds play reliably on iPad and are loaded when a game opens.
+- **Random variables**: Any character, level, or World variable can be made random from the Variables panel's + menu. It rolls a new whole number from its range at the start of every tick, and every rule that tick sees the same roll. The range is edited right in the variable box ("1 🎲 10"), conditions show it ("Hero Random 🎲 1–10 < 6"), and dropping one into a rule starts the check at about half the time. Games that used the old dice condition are converted automatically.
+- **Published games stay put**: A published game keeps playing the version that was published until its author updates it. My Games and the editor play the latest save with an "under construction" banner, and authors see their published game on Public Games and their profile.
+- **Credits**: Publishing has an optional Credits field ("Ben and Marcus"), shown on the game's page above who published it and editable from the play page.
+- **Copy permission**: A "Let other players copy this game" checkbox in the Publish dialog and on the play page. Players who already copied a game are asked before making a second copy.
+- **New version banner**: Pages left open offer to reload when a new release of Codako is out (except in the editor, so no work is interrupted).
+- **iPad Home Screen app**: On iPad, the editor suggests adding Codako to the Home Screen, where it opens full screen without being knocked out by swipes or the keyboard. Includes proper full-size app icons.
+- **Touch-friendly variable boxes**: On touchscreens, variable boxes have a striped grip along the top for dragging, and number boxes bring up the number keyboard.
+- The appearance menu shows each appearance's name, so look-alike pictures can be told apart.
+- A rule's "Set Current Level" action has a level picker, so the level can be changed without re-recording.
+- The before picture's Appearance, Horizontal, and Vertical boxes can be dragged into conditions.
+- A new appearance starts as a copy of the one the selected actor is showing, and that appearance is highlighted.
+- **Parents section**: New How It Works, The Ideas Behind Codako, and Codako & AI pages, a rewritten FAQ, and draft Privacy Policy and Terms of Use, later edited to be calmer and easier to read.
+
+### Changed
+
+- The home tiles now read Create a Game, My Games, Public Games, and Learn Codako ("Play Games" became "Public Games", matching the page heading and the Publish dialog). "Create your own games" now appears on the home page too.
+- New games and new levels start without wrapping around the edges.
+- Players always start on a game's first level, while the editor reopens on the level the author left off on.
+- Published games play at the speed they were made at.
+- Each key tap counts once, for the next tick only. Keys typed into dialogs no longer reach the game, and Escape only goes to the game while it's playing.
+- Signing in now uses a secure session instead of a saved password. If a saved login stops working (for example after changing the password elsewhere), you're asked to sign in again instead of seeing connection errors.
+- Unpublished games and unsaved drafts are private to their owner, and a published remix no longer reveals an unpublished game it came from.
+- Nicknames can't contain "@", so kids don't accidentally make their email address public.
+- Character variable labels on the stage are larger, stay inside the stage, and sit under the editor's overlays.
+- The recording panel's conditions and actions lists use more of a tall window; the Library and Appearances panels keep one height; the Variables tab's Level and World pills stay on one row.
+- Pressing and dragging in the editor no longer selects text by accident.
+- The sound button sits as an icon next to Turn, and the Turn buttons dropped their "…".
+- Draw with AI, Edit with AI, and AI backgrounds use a newer image model, and removing a drawing's background is more reliable.
+- The server now runs on Node 26.
+
+### Removed
+
+- The dice button in the recording toolbar (replaced by random variables).
+- Fullscreen mode on iPad (replaced by the Home Screen app).
+
+### Fixed
+
+- Draw with AI and AI backgrounds stopped working after OpenAI retired its old image model.
+- AI drawings kept squares of leftover background, or had sprites that filled the picture erased.
+- Clicking a random variable's box while recording could pin its roll with a hidden action; actors created mid-tick now get a roll right away.
+- Older games with numeric variables or dice conditions crashed when played.
+- Rewind stopped short after 250 ticks, didn't go back to a level a rule switched away from, and replayed old key presses.
+- Levels and variables come back in a stable order after a reload (Level 2 no longer lists before Level 1).
+- Two stacked actors of the same character no longer get moved by each other's rules.
+- Recording rules: the after picture stays on the rule's own level; World variable changes in the after picture are recorded; the before picture shows the appearance a condition asks for; the suggested rule name is kept instead of "Untitled Rule"; stamping into a nested rule box adds the rule once; the don't-care tool no longer jumps back to the pointer; the rule frame's handles stay grabbable over a selected actor; switching a Turn action between "to" and "by" keeps its result; "starts with" appearance conditions show the appearance's name.
+- Dropping a variable onto a rule row or a Set Current Level action no longer adds broken actions.
+- Characters dragged from the library land under the cursor and stay on the stage when let go near an edge.
+- Saving: a game is marked unsaved only when it really changes; games with rule boxes keep their playback speed; drafts are offered correctly after a save; a variable edited after playing is kept; a game is saved as it was before it was played; never-saved games whose draft needed updating open again.
+- The browser tab's title updates when a game is renamed, and Current Level shows its name in read-only World variables.
+- A random variable's range pill displays correctly in the Rules list.
+- Switching to another app no longer deletes a new comment or stops editing a name.
+- On iPad, tapping a label to rename it brings up the keyboard, and the rule frame's handles are easier to grab by touch.
+- The sound picker's sign-in link saves the game and returns to it; closing the picker during the microphone prompt no longer starts recording.
+- Adding an appearance to a deleted character no longer crashes.
+- A stale saved login could keep published games from opening.
+- Parents pages now open at the top.
+- The Restart Game option shows on the play page outside immersive mode.
 
 ## [2026-10-14]
 
