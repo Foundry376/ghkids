@@ -15,6 +15,7 @@ describe("getSaveFrame", () => {
       height: 3,
       anchor: { x: 1, y: 0 },
       filled: { "0,0": true, "1,0": true, "1,2": true },
+      anchorInOpenedImage: { x: 2, y: 1 },
     });
   });
 
@@ -35,6 +36,7 @@ describe("getSaveFrame", () => {
       height: 1,
       anchor: { x: 0, y: 0 },
       filled: { "0,0": true },
+      anchorInOpenedImage: { x: 1, y: 0 },
     });
   });
 
@@ -44,5 +46,43 @@ describe("getSaveFrame", () => {
     expect(frame.height).to.equal(1);
     expect(frame.minX).to.equal(0);
     expect(frame.minY).to.equal(0);
+  });
+});
+
+describe("getSaveFrame anchorInOpenedImage", () => {
+  it("doesn't move the anchor when a blank appearance is trimmed to its anchor square", () => {
+    // Clear Canvas on a 2x2 appearance anchored at its bottom-right square
+    const frame = getSaveFrame({}, { x: 1, y: 1 }, { width: 2, height: 2 });
+    expect(frame.anchor).to.deep.equal({ x: 0, y: 0 });
+    expect(frame.anchorInOpenedImage).to.deep.equal({ x: 1, y: 1 });
+  });
+
+  it("doesn't move the anchor when empty squares are trimmed off the left", () => {
+    // 2x1 appearance anchored on the right; the left square was erased
+    const frame = getSaveFrame({ "1,0": true }, { x: 1, y: 0 }, { width: 2, height: 1 });
+    expect(frame.anchor).to.deep.equal({ x: 0, y: 0 });
+    expect(frame.anchorInOpenedImage).to.deep.equal({ x: 1, y: 0 });
+  });
+
+  it("doesn't move the anchor when a square is added on the left and drawn in", () => {
+    // 1x1 appearance; a column was added on the left (origin moved to x=1)
+    const frame = getSaveFrame(
+      { "0,0": true, "1,0": true },
+      { x: 1, y: 0 },
+      { width: 2, height: 1 },
+      { x: 1, y: 0 },
+    );
+    expect(frame.anchor).to.deep.equal({ x: 1, y: 0 });
+    expect(frame.anchorInOpenedImage).to.deep.equal({ x: 0, y: 0 });
+  });
+
+  it("reports a real move when the anchor square was changed", () => {
+    // 2x1 appearance, anchor moved from (0,0) to (1,0)
+    const frame = getSaveFrame(
+      { "0,0": true, "1,0": true },
+      { x: 1, y: 0 },
+      { width: 2, height: 1 },
+    );
+    expect(frame.anchorInOpenedImage).to.deep.equal({ x: 1, y: 0 });
   });
 });

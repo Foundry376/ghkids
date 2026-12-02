@@ -46,6 +46,8 @@ export interface PaintState {
   toolSize: number;
   pixelSize: number;
   anchorSquare: Point;
+  /** Where the top-left square of the opened image sits on the canvas. */
+  openedImageOrigin: Point;
   imageData: PixelImageData | null;
   selectionImageData: PixelImageData | null;
   selectionOffset: Point;
@@ -66,6 +68,7 @@ const INITIAL_STATE: PaintState = {
   toolSize: 1,
   pixelSize: 11,
   anchorSquare: { x: 0, y: 0 },
+  openedImageOrigin: { x: 0, y: 0 },
   imageData: null,
   selectionImageData: null,
   selectionOffset: { x: 0, y: 0 },
@@ -448,6 +451,10 @@ export class PaintModel {
         x: this.state.anchorSquare.x + offsetX,
         y: this.state.anchorSquare.y + offsetY,
       },
+      openedImageOrigin: {
+        x: this.state.openedImageOrigin.x + offsetX,
+        y: this.state.openedImageOrigin.y + offsetY,
+      },
       imageData: newImageData as PixelImageData,
       selectionImageData: null,
       selectionOffset: { x: 0, y: 0 },
@@ -725,6 +732,7 @@ export class PaintModel {
   ): {
     imageDataURL: string;
     anchorSquare: Point;
+    anchorInOpenedImage: Point;
     filled: Record<string, boolean>;
     width: number;
     height: number;
@@ -734,10 +742,12 @@ export class PaintModel {
     if (!flattened) return null;
 
     // Trim inwards from all sides if entire row/column of tiles is empty
-    const frame = getSaveFrame(getFilledSquares(flattened), this.state.anchorSquare, {
-      width: Math.ceil(flattened.width / 40),
-      height: Math.ceil(flattened.height / 40),
-    });
+    const frame = getSaveFrame(
+      getFilledSquares(flattened),
+      this.state.anchorSquare,
+      { width: Math.ceil(flattened.width / 40), height: Math.ceil(flattened.height / 40) },
+      this.state.openedImageOrigin,
+    );
 
     const trimmed = getImageDataWithNewFrame(flattened, {
       width: frame.width * 40,
@@ -751,6 +761,7 @@ export class PaintModel {
     return {
       imageDataURL: getDataURLFromImageData(trimmed)!,
       anchorSquare: frame.anchor,
+      anchorInOpenedImage: frame.anchorInOpenedImage,
       filled: frame.filled,
       width: frame.width,
       height: frame.height,
