@@ -8,11 +8,17 @@ import { getStages } from "../../utils/selectors";
 const StagePicker = (props: {
   onChange: (e: { target: { value: string } }) => void;
   disabled: boolean;
+  /** Show just the level's name, like the other read-only values. */
+  readonly?: boolean;
   value: string;
   stages: World["stages"];
 }) => {
-  const { stages, disabled, value, onChange } = props;
+  const { stages, disabled, readonly, value, onChange } = props;
   const [open, setOpen] = useState(false);
+
+  if (readonly) {
+    return <div className="value">{stages[value] ? stages[value].name : "None"}</div>;
+  }
 
   return (
     <ButtonDropdown size="sm" disabled={disabled} isOpen={open} toggle={() => setOpen(!open)}>
