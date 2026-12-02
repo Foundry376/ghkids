@@ -19,9 +19,12 @@ export default function stageCollectionReducer(
 
   switch (action.type) {
     case Types.CREATE_STAGE: {
+      // New levels go at the end of the list.
+      const order = Math.max(-1, ...Object.values(state).map((s) => s.order ?? 0)) + 1;
       nextState[action.stageId] = Object.assign({}, initialStateStage, {
         id: action.stageId,
         name: action.stageName,
+        order,
       });
       return nextState;
     }

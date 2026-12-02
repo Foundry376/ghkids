@@ -478,7 +478,9 @@ html {
   }
 
   .recording-specifics {
-    height: 200px;
+    // Use some of a tall window's height so a rule with four or five conditions
+    // doesn't have to be scrolled in a small box.
+    height: clamp(200px, 30vh, 320px);
     display: flex;
 
     & > div,
@@ -862,8 +864,9 @@ html {
     display: flex;
     flex-direction: row;
     flex-shrink: 0;
-    min-height: 130px;
-    max-height: 170px;
+    // A fixed height, so selecting a character with more or fewer appearances
+    // doesn't resize the stage above. Extra rows scroll inside the item grid.
+    height: 160px;
 
     .panel {
       display: flex;
@@ -1612,15 +1615,24 @@ html {
   }
 }
 
+// One appearance per row with its name, so appearances that look alike (a ball
+// with its arrow pointing different ways) can be told apart.
 .dropdown-menu.with-sprites {
-  min-width: 102px;
-  width: 102px;
+  min-width: 120px;
+  max-width: 240px;
+  max-height: 60vh;
+  overflow-y: auto;
 
   .dropdown-item {
-    width: 50px;
-    box-sizing: border-box;
-    display: inline-block;
-    padding: 5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px 4px 5px;
+  }
+  .appearance-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

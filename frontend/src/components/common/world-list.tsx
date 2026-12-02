@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { format } from "timeago.js";
 
+import { lastChangedAt } from "../../helpers/last-changed";
 import { Game } from "../../types";
 import { PixelBadge, PixelSpinner } from "../kid";
 import { PixelIcon, PixelIconName } from "./pixel-icon";
@@ -143,7 +144,7 @@ const WorldList: React.FC<{
       // Lists of everyone's games say who made it instead of when.
       const facts = sentence([
         showPlays && plays(world.playCount),
-        !showAuthor && world.updatedAt && `changed ${format(world.updatedAt)}`,
+        !showAuthor && world.updatedAt && `changed ${format(lastChangedAt(world))}`,
       ]);
 
       return (

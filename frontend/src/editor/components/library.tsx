@@ -4,7 +4,7 @@ import React, { useCallback, useState } from "react";
 import { useDispatch } from "react-redux";
 
 
-import { MODALS, TOOLS } from "../constants/constants";
+import { MODALS, STAGE_CELL_SIZE, TOOLS } from "../constants/constants";
 
 import {
   changeCharacterAppearanceName,
@@ -30,8 +30,10 @@ import { Character } from "../../types";
 import { useDraggableContainer } from "../../hooks/useDraggableContainer";
 import { useEditorSelector } from "../../hooks/redux";
 import { defaultAppearanceId } from "../utils/character-helpers";
+import { getSelectedActors } from "../utils/selectors";
+import { spriteDragOffsetForTileGrab } from "../utils/stage-helpers";
 import { makeId } from "../utils/utils";
-import Sprite from "./sprites/sprite";
+import Sprite, { DEFAULT_APPEARANCE_INFO } from "./sprites/sprite";
 import { TapToEditLabel } from "./tap-to-edit-label";
 
 interface LibraryItemProps {
@@ -67,16 +69,28 @@ const LibraryItem: React.FC<LibraryItemProps> = ({
       event.dataTransfer.effectAllowed = "copy";
 
       const el = event.target as HTMLElement;
-      const { top, left } = el.getBoundingClientRect();
-      const offset = {
-        dragLeft: event.clientX - left,
-        dragTop: event.clientY - top,
-      };
+      const imgEl = (el.tagName === "IMG" ? el : el.querySelector("img")) as HTMLImageElement;
+      const box = imgEl.getBoundingClientRect();
+      const { appearanceInfo } = character.spritesheet;
+      const info =
+        appearanceInfo?.[appearance || defaultAppearanceId(character.spritesheet)] ||
+        DEFAULT_APPEARANCE_INFO;
+      // Measured in the sprite's unzoomed pixels, not the shrunken tile's, so
+      // the stage can put the grabbed square of the sprite under the cursor.
+      const offset = spriteDragOffsetForTileGrab(
+        { x: event.clientX - box.left, y: event.clientY - box.top },
+        box,
+        info,
+      );
 
       const img = new Image();
-      const imgEl = (el.tagName === "IMG" ? el : el.querySelector("img")) as HTMLImageElement;
-      img.src = imgEl?.src || "";
-      event.dataTransfer.setDragImage(img, offset.dragLeft, offset.dragTop);
+      img.src = imgEl.src;
+      const naturalScale = imgEl.naturalWidth / (info.width * STAGE_CELL_SIZE) || 1;
+      event.dataTransfer.setDragImage(
+        img,
+        offset.dragLeft * naturalScale,
+        offset.dragTop * naturalScale,
+      );
 
       event.dataTransfer.setData("drag-offset", JSON.stringify(offset));
       if (dragType) {
@@ -89,7 +103,7 @@ const LibraryItem: React.FC<LibraryItemProps> = ({
         );
       }
     },
-    [character.id, appearance, dragType],
+    [character, appearance, dragType],
   );
 
   const { spritesheet } = character;
@@ -129,6 +143,11 @@ export const Library: React.FC = () => {
   const characterZOrder = useEditorSelector((s) => s.characterZOrder);
   const ui = useEditorSelector((s) => s.ui);
   const recordingActorId = useEditorSelector((s) => s.recording.actorId);
+  // The appearance shown by the selected actor, when it's the selected character.
+  const selectedActorAppearanceId = useEditorSelector((s) => {
+    const actor = getSelectedActors(s)[0];
+    return actor?.characterId === s.ui.selectedCharacterId ? actor.appearance : null;
+  });
 
   const [characterDropdownOpen, setCharacterDropdownOpen] = useState(false);
 
@@ -250,6 +269,7 @@ export const Library: React.FC = () => {
             appearance={appearanceId}
             dragType="appearance"
             label={character.spritesheet.appearanceNames[appearanceId]}
+            selected={appearanceId === selectedActorAppearanceId}
             labelEditable={ui.selectedToolId === TOOLS.POINTER}
             onDoubleClick={() => dispatch(paintCharacterAppearance(character.id, appearanceId))}
             onClick={(event) => onClickAppearance(event, character.id, appearanceId)}
@@ -285,14 +305,18 @@ export const Library: React.FC = () => {
     const character = ui.selectedCharacterId ? characters[ui.selectedCharacterId] : null;
     if (!character) return;
 
+    // Start from the appearance the selected actor is showing, so the next frame
+    // of an animation begins as a copy of the frame before it.
     const { spritesheet } = character;
-    const appearance = spritesheet.appearances[defaultAppearanceId(spritesheet)];
+    const appearance =
+      (selectedActorAppearanceId && spritesheet.appearances[selectedActorAppearanceId]) ||
+      spritesheet.appearances[defaultAppearanceId(spritesheet)];
 
     const newAppearanceId = makeId("appearance");
     const newAppearanceData = appearance ? appearance[0] : null;
     dispatch(createCharacterAppearance(character.id, newAppearanceId, newAppearanceData));
     dispatch(paintCharacterAppearance(character.id, newAppearanceId));
-  }, [ui.selectedCharacterId, characters, dispatch]);
+  }, [ui.selectedCharacterId, characters, selectedActorAppearanceId, dispatch]);
 
   const toggleCharacterDropdown = useCallback(() => {
     setCharacterDropdownOpen(!characterDropdownOpen);

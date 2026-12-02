@@ -14,6 +14,7 @@ import {
   LocalWorld,
   localWorldHref,
 } from "../helpers/local-worlds";
+import { byLastChanged } from "../helpers/last-changed";
 import { useAppSelector } from "../hooks/redux";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { PixelIcon } from "./common/pixel-icon";
@@ -48,7 +49,7 @@ const DashboardPage: React.FC = () => {
     if (!state.worlds || !state.me) return undefined;
     return Object.values(state.worlds)
       .filter((w) => w.userId === state.me?.id)
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+      .sort(byLastChanged);
   });
   const local = useLocalWorlds();
   const [creating, setCreating] = useState(false);

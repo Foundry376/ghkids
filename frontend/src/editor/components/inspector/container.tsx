@@ -6,11 +6,12 @@ import { ContainerPaneRules } from "./container-pane-rules";
 import { ContainerPaneVariables } from "./container-pane-variables";
 
 import { useEditorSelector } from "../../../hooks/redux";
-import { getCurrentStageForWorld } from "../../utils/selectors";
+import { getSelectedActors, getSelectedActorsWorld } from "../../utils/selectors";
 import { InspectorContext } from "./inspector-context";
 
 export const InspectorContainer = () => {
-  const { ui, recording, world, characters } = useEditorSelector((state) => state);
+  const state = useEditorSelector((state) => state);
+  const { ui, recording, characters } = state;
 
   const isRecording = !!recording.characterId;
   const [activeTab, setActiveTab] = useState<"rules" | "variables">(
@@ -18,14 +19,9 @@ export const InspectorContainer = () => {
   );
   const ruleScrollPositions = useRef<Record<string, number>>({});
 
-  const { worldId, actorIds } = ui.selectedActors ?? { worldId: null, actorIds: [] };
-
   // find the focused actor(s)
-  const focusedWorld =
-    [recording.beforeWorld, recording.afterWorld].find((s) => s.id === worldId) || world;
-  const focusedStage = getCurrentStageForWorld(focusedWorld)!;
-  const stageActors = focusedStage?.actors || {};
-  const focusedActors = actorIds.map((id) => stageActors[id]).filter((a): a is NonNullable<typeof a> => !!a);
+  const focusedWorld = getSelectedActorsWorld(state);
+  const focusedActors = getSelectedActors(state);
   const focusedActor = focusedActors[0] ?? null;
   const focusedCharacter = characters[ui.selectedCharacterId!] ?? null;
 
@@ -34,7 +30,7 @@ export const InspectorContainer = () => {
     setActiveTab(isRecording ? "variables" : "rules");
   }, [isRecording]);
 
-  const isReadonly = isRecording && worldId === recording.beforeWorld.id;
+  const isReadonly = isRecording && focusedWorld.id === recording.beforeWorld.id;
 
   return (
     <InspectorContext.Provider

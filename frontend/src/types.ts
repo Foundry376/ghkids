@@ -489,7 +489,10 @@ export type Game = {
   };
   thumbnail: string;
   createdAt: string;
+  /** When the game was last saved. Drafts don't change it. */
   updatedAt: string;
+  /** When the editor last wrote a draft, if there is one. */
+  unsavedDataUpdatedAt?: string | null;
   published: boolean;
   /** When the version players get was published. */
   publishedAt?: string | null;

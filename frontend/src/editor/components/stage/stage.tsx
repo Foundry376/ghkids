@@ -51,6 +51,7 @@ import {
   applyAnchorAdjustment,
   buildActorSelection,
   getVariableValue,
+  moveOntoStage,
   pointIsOutside,
   sortActorsByZOrder,
   stagePositionsBetween,
@@ -259,6 +260,14 @@ function useGlobalHeldKeys(worldId: string) {
       }
 
       if (isFullscreenShortcut(event)) {
+        return;
+      }
+
+      // While the game is stopped, Escape is the editor's key for closing
+      // popovers and cancelling, not game input. It still reaches a running
+      // game: the Choose Key dialog used to accept Escape, and games saved
+      // with an Escape rule should keep working.
+      if (event.key === "Escape" && !playbackRunningRef.current) {
         return;
       }
 
@@ -662,7 +671,12 @@ export const Stage = ({
     return { left: event.clientX - stageOffset.left, top: event.clientY - stageOffset.top };
   };
 
-  const getPositionForEvent = (event: MouseEvent | React.MouseEvent | React.DragEvent) => {
+  // `dragOffsetScale` converts the drag offset to screen pixels: library tiles
+  // report it in the sprite's unzoomed pixels, stage actors in screen pixels.
+  const getPositionForEvent = (
+    event: MouseEvent | React.MouseEvent | React.DragEvent,
+    dragOffsetScale = 1,
+  ) => {
     const dragOffset =
       "dataTransfer" in event && event.dataTransfer && event.dataTransfer.getData("drag-offset");
 
@@ -670,10 +684,13 @@ export const Stage = ({
     if (!px) {
       return null;
     }
+    const offset = dragOffset ? JSON.parse(dragOffset) : null;
     return stageSquareForPixelOffset(px, {
       scale,
       stageHeight,
-      dragOffset: dragOffset ? JSON.parse(dragOffset) : undefined,
+      dragOffset: offset
+        ? { dragLeft: offset.dragLeft * dragOffsetScale, dragTop: offset.dragTop * dragOffsetScale }
+        : undefined,
     });
   };
 
@@ -711,6 +728,7 @@ export const Stage = ({
     const anchorCharacter = characters[anchorActor.characterId];
 
     applyAnchorAdjustment(position, anchorCharacter, anchorActor);
+    moveOntoStage(position, anchorActor, characters, stageWidth, stageHeight);
 
     const offsetX = position.x - anchorActor.position.x;
     const offsetY = position.y - anchorActor.position.y;
@@ -782,6 +800,7 @@ export const Stage = ({
     const appearance = appearanceId ?? defaultAppearanceId(character.spritesheet);
     const newActor = { position, appearance } as Actor;
     applyAnchorAdjustment(position, character, newActor);
+    moveOntoStage(position, { ...newActor, characterId }, characters, stageWidth, stageHeight);
 
     const newActorPoints = actorFilledPoints(newActor, characters).map((p) => `${p.x},${p.y}`);
 
@@ -809,7 +828,7 @@ export const Stage = ({
   const onDropSprite = (event: React.DragEvent) => {
     const ids: { actorIds: string[]; dragAnchorActorId: string } | { characterId: string } =
       JSON.parse(event.dataTransfer.getData("sprite"));
-    const position = getPositionForEvent(event);
+    const position = getPositionForEvent(event, "actorIds" in ids ? 1 : scale);
     if (!position) {
       return;
     }
@@ -851,7 +870,11 @@ export const Stage = ({
       dragover: (e) => {
         setSpriteDrag((prev) =>
           prev
-            ? { ...prev, clientPx: { x: e.clientX, y: e.clientY }, mode: e.altKey ? "copy" : "move" }
+            ? {
+                ...prev,
+                clientPx: { x: e.clientX, y: e.clientY },
+                mode: e.altKey ? "copy" : "move",
+              }
             : null,
         );
       },
@@ -983,6 +1006,14 @@ export const Stage = ({
       },
       mousemove: (e) => {
         onMouseMove.current?.(e);
+      },
+      // Pressing on an actor can start a native drag, and the browser never
+      // sends the mouseup for it. End the press here, or the next mouseup
+      // anywhere (like letting go of the don't-care tool's button) runs this
+      // stage's mouseup and switches the tool that was just picked back off.
+      dragstart: () => {
+        removeListeners();
+        mouse.current = { isDown: false, visited: {}, lastPosition: null };
       },
     });
     mouse.current = { isDown: true, visited: {}, lastPosition: null };

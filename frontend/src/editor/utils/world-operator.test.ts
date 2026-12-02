@@ -5,13 +5,14 @@ import {
   makeCharacter,
   makeEventGroup,
   makeInput,
+  makeExtent,
   makeRule,
   makeStage,
   makeWorld,
   runScenario,
   runSimulation,
 } from "./__tests__/test-fixtures";
-import WorldOperator from "./world-operator";
+import WorldOperator, { rewindWorldToStart } from "./world-operator";
 import {
   movementOnIdleScenario,
   movementOnKeyPressScenario,
@@ -47,6 +48,7 @@ import {
 } from "./__tests__/scenarios/flow-container-scenarios";
 import { chaseGameScenario } from "./__tests__/scenarios/chase-game-scenario";
 import { scoreAccumulationScenario } from "./__tests__/scenarios/score-game-scenario";
+import { MAX_HISTORY_LENGTH } from "./world-constants";
 
 /**
  * Integration tests for the WorldOperator simulation engine.
@@ -188,6 +190,27 @@ describe("world-operator integration", () => {
     });
   });
 
+  describe("history", () => {
+    it("keeps every tick until the limit, then the newest ones", () => {
+      const { world, characters } = movementOnIdleScenario();
+      const wrapping: World = {
+        ...world,
+        stages: {
+          [Object.keys(world.stages)[0]]: {
+            ...Object.values(world.stages)[0],
+            variableValues: { ...Object.values(world.stages)[0].variableValues, wrapX: "true" },
+          },
+        },
+      };
+      const played = runSimulation(wrapping, characters, 300);
+      expect(played.history).to.have.length(300);
+      expect(rewindWorldToStart(played, characters).stages).to.deep.equal(wrapping.stages);
+
+      const playedLonger = runSimulation(played, characters, MAX_HISTORY_LENGTH);
+      expect(playedLonger.history).to.have.length(MAX_HISTORY_LENGTH);
+    });
+  });
+
   describe("transforms", () => {
     it("should set actor transform (rotation)", () => {
       runScenario(transformRotationScenario());
@@ -253,6 +276,64 @@ describe("world-operator integration", () => {
         applyActions: true,
       }) as World;
       expect(result.evaluatedSounds).to.deep.equal([]);
+    });
+  });
+
+  describe("actors sharing a square", () => {
+    // "Fall down", with the actor's own square and the one below set to
+    // "don't care" so two stacked actors can still fall.
+    const fall = makeRule({
+      id: "fall",
+      mainActorId: "rule-actor",
+      actors: { "rule-actor": makeActor({ id: "rule-actor", characterId: "rock" }) },
+      extent: makeExtent({ ymin: -1, ignored: { "0,0": true, "0,-1": true } }),
+      actions: [{ type: "move", actorId: "rule-actor", offset: { x: 0, y: -1 } }],
+    });
+    const characters = {
+      rock: makeCharacter({
+        id: "rock",
+        rules: [makeEventGroup({ id: "idle", event: "idle", rules: [fall] })],
+      }),
+    };
+    const world = makeWorld({
+      stage: makeStage({
+        id: "stage-1",
+        actors: {
+          a: makeActor({ id: "a", characterId: "rock", position: { x: 1, y: 5 } }),
+          b: makeActor({ id: "b", characterId: "rock", position: { x: 1, y: 5 } }),
+        },
+      }),
+    });
+
+    it("runs each actor's rule on that actor, not on the one it's stacked with", () => {
+      const result = runSimulation(world, characters, 1);
+      expect(result.stages["stage-1"].actors.a.position).to.deep.equal({ x: 1, y: 4 });
+      expect(result.stages["stage-1"].actors.b.position).to.deep.equal({ x: 1, y: 4 });
+    });
+
+    it("matches the other rule actor to the other stacked actor, not to itself again", () => {
+      // The rule shows two rocks on the square, with the main one listed last.
+      const fallFromPile = makeRule({
+        id: "fall-from-pile",
+        mainActorId: "main",
+        actors: {
+          other: makeActor({ id: "other", characterId: "rock" }),
+          main: makeActor({ id: "main", characterId: "rock" }),
+        },
+        extent: makeExtent({ ymin: -1, ignored: { "0,-1": true } }),
+        actions: [{ type: "move", actorId: "main", offset: { x: 0, y: -1 } }],
+      });
+      const pileCharacters = {
+        rock: makeCharacter({
+          id: "rock",
+          rules: [makeEventGroup({ id: "idle", event: "idle", rules: [fallFromPile] })],
+        }),
+      };
+      // a goes first and falls off the pile; b is then alone, which the rule
+      // doesn't show, so it stays.
+      const result = runSimulation(world, pileCharacters, 1);
+      expect(result.stages["stage-1"].actors.a.position).to.deep.equal({ x: 1, y: 4 });
+      expect(result.stages["stage-1"].actors.b.position).to.deep.equal({ x: 1, y: 5 });
     });
   });
 });
