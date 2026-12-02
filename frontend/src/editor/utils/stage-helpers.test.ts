@@ -18,6 +18,7 @@ import {
   resolveRuleValue,
   ruleValueTargetExists,
   sortActorIdsByTickOrder,
+  sortActorsByZOrder,
   spriteDragOffsetForTileGrab,
   stagePositionsBetween,
   stageSquareForPixelOffset,
@@ -1437,6 +1438,36 @@ describe("stage-helpers", () => {
     it("treats characters missing from the z-order as bottom-most", () => {
       const actors = [actor("a", "unknown"), actor("b", "known")];
       expect(byTickOrder(actors, ["known"])).to.deep.equal(["b", "a"]);
+    });
+  });
+
+  describe("sortActorsByZOrder", () => {
+    const actor = (id: string, characterId: string): Actor =>
+      ({
+        id,
+        characterId,
+        position: { x: 0, y: 0 },
+        appearance: "default",
+        variableValues: {},
+      }) as Actor;
+    const ids = (actors: Actor[]) => actors.map((a) => a.id);
+
+    it("draws characters bottom-most first", () => {
+      const actors = [actor("plant", "Plant"), actor("soil", "Soil")];
+      expect(ids(sortActorsByZOrder(actors, ["Soil", "Plant"]))).to.deep.equal(["soil", "plant"]);
+    });
+
+    it("keeps a selected actor under the characters drawn above its own", () => {
+      const actors = [actor("plant", "Plant"), actor("soil", "Soil")];
+      expect(ids(sortActorsByZOrder(actors, ["Soil", "Plant"], ["soil"]))).to.deep.equal([
+        "soil",
+        "plant",
+      ]);
+    });
+
+    it("draws a selected actor above the other actors of its character", () => {
+      const actors = [actor("s1", "Soil"), actor("s2", "Soil"), actor("s3", "Soil")];
+      expect(ids(sortActorsByZOrder(actors, ["Soil"], ["s1"]))).to.deep.equal(["s2", "s3", "s1"]);
     });
   });
 

@@ -97,9 +97,9 @@ const RecordingHandle = ({
         backgroundImage: `url(${new URL(`../../img/tiles/handle_${side}.png`, import.meta.url).href})`,
         backgroundSize: "contain",
         backgroundRepeat: "no-repeat",
-        // As high as a selected actor, whose sprite can reach past the rule's
-        // extent: handles render after the actors, so they stay on top and keep
-        // their drags. (Higher would cover the actor selection popover.)
+        // Above every actor, since a sprite can reach past the rule's extent:
+        // handles stay on top and keep their drags. (Higher would cover the actor
+        // selection popover, which is also 1000 but later in the page.)
         zIndex: 1000,
         pointerEvents: "none",
       }}

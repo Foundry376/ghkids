@@ -1522,7 +1522,11 @@ export const Stage = ({
           }}
         />
 
-        {sortActorsByZOrder(Object.values(stage.actors), characterZOrder).map(renderActor)}
+        {sortActorsByZOrder(
+          Object.values(stage.actors),
+          characterZOrder,
+          selected.map((a) => a.id),
+        ).map(renderActor)}
 
         {renderDoorDestinations()}
 
