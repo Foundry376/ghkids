@@ -246,12 +246,15 @@ const ActorSprite = (props: {
       </div>
       {variableLabelCount > 0 && (
         // A sibling of the sprite rather than a child, so the labels draw above
-        // neighboring sprites whatever the characters' draw order is.
+        // neighboring sprites whatever the characters' draw order is. Sprites use
+        // their draw order (small numbers), or 1000 when selected. 97 keeps the
+        // labels above them but under the recording mask, door boxes and actor
+        // picker; a selected sprite's labels rise with it so it can't cover them.
         <div
           className="animated"
           style={{
             position: "absolute",
-            zIndex: 1001,
+            zIndex: selected ? 1000 : 97,
             transitionDuration: `${transitionDuration}ms`,
             left,
             bottom,
