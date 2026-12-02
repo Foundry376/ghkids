@@ -47,8 +47,8 @@ export const KeypickerContainer = () => {
   };
 
   const _onKeyDown = (event: { key: string; preventDefault: () => void }) => {
-    // The game never sees Escape (see the stage's key handler), so a rule
-    // waiting for it could never run.
+    // Escape is the editor's cancel key, and the game only sees it while
+    // playing (see the stage's key handler), so don't offer it for new rules.
     if (event.key === "Escape") {
       return;
     }
