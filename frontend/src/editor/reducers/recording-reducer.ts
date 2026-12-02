@@ -34,6 +34,15 @@ function stateForEditingRule(
   const { world, characters } = entireState;
 
   const offset = offsetForEditingRule(rule.extent, world);
+  const operator = WorldOperator(u({ id: WORLDS.BEFORE }, world) as World, characters);
+  let beforeWorld = operator.resetForRule(rule, { offset, applyActions: false }) as WorldMinimal;
+  // Rules saved before the picture followed its conditions can disagree
+  // with them, so draw them the way the conditions say.
+  for (const condition of rule.conditions) {
+    if (condition.enabled) {
+      beforeWorld = beforeWorldShowingCondition(beforeWorld, condition);
+    }
+  }
   return {
     ruleId: rule.id,
     characterId: rule.actors[rule.mainActorId].characterId,
@@ -41,12 +50,7 @@ function stateForEditingRule(
     conditions: u.constant(rule.conditions),
     actions: "actions" in rule ? u.constant(rule.actions) : u.constant(null),
     extent: u.constant(extentByShiftingExtent(rule.extent, offset)),
-    beforeWorld: u.constant(
-      WorldOperator(u({ id: WORLDS.BEFORE }, world) as World, characters).resetForRule(rule, {
-        offset,
-        applyActions: false,
-      }),
-    ),
+    beforeWorld: u.constant(beforeWorld),
   };
 }
 
