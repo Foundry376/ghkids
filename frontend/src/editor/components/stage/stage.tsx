@@ -1,4 +1,4 @@
-import React, { CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import React, { CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDispatch } from "react-redux";
 
@@ -44,6 +44,7 @@ import {
   getStageWidth,
 } from "../../utils/builtin-stage-variables";
 import { extentIgnoredPositions } from "../../utils/recording-helpers";
+import { cameraMoveFor, cameraScrollFor, CameraFollowState } from "../../utils/camera-follow";
 import {
   actorFilledPoints,
   actorFillsPoint,
@@ -500,26 +501,6 @@ export const Stage = ({
     };
   };
 
-  const centerOnActor = useCallback(
-    (actorId: string): Offset | null => {
-      if (!actorId) return null;
-
-      const actor = stage.actors[actorId];
-      if (!actor) return null;
-
-      // 1-indexed Y-up: cell at world (x, y) has its center at
-      // (x - 0.5, stageHeight - y + 0.5) cells from the stage div's top-left.
-      const xCenterScreen = actor.position.x - 0.5;
-      const yCenterScreen = stageHeight - actor.position.y + 0.5;
-
-      return {
-        left: `calc(-${xCenterScreen * STAGE_CELL_SIZE}px + 50%)`,
-        top: `calc(-${yCenterScreen * STAGE_CELL_SIZE}px + 50%)`,
-      };
-    },
-    [stage.actors, stageHeight],
-  );
-
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (playback.running && el.current) {
@@ -536,39 +517,133 @@ export const Stage = ({
     }
   });
 
-  // Camera follow effect - center on followed actor after each tick during playback
+  // Camera Follow: on a level bigger than the view, scroll so the actor in the
+  // World's Camera Follow variable stays in the middle while the game plays,
+  // steps or rewinds. The scroll stops at the stage's edges. While the game is
+  // stopped, the author can scroll around freely; the camera only moves again
+  // when the game does.
+  const cameraFollowId = world.globals?.cameraFollow?.value || "";
+  const followedActor = cameraFollowId ? stage.actors[cameraFollowId] : undefined;
+  const followX = followedActor?.position.x;
+  const followY = followedActor?.position.y;
+  // Glide for as long as the actor's own move takes (see renderActor).
+  const followGlideMs =
+    (followedActor?.animationStyle || "linear") === "linear"
+      ? playback.speed / (followedActor?.frameCount || 1)
+      : 0;
+  const cameraLast = useRef<CameraFollowState | null>(null);
+  const cameraGlide = useRef<{ frame: number; left: number; top: number } | null>(null);
+  const stopCameraGlide = () => {
+    if (cameraGlide.current) cancelAnimationFrame(cameraGlide.current.frame);
+    cameraGlide.current = null;
+  };
+
+  useEffect(() => stopCameraGlide, []);
+
   useEffect(() => {
-    if (!playback.running) return;
-    if (recordingExtent && recordingCentered) return; // Don't override recording centering
-
-    const cameraFollowId = world.globals?.cameraFollow?.value;
-    if (!cameraFollowId) return;
-
-    // Check if stage is overflowing (needs scrolling)
-    const scrollWrapper = scrollEl.current;
-    if (!scrollWrapper) return;
-
-    const stagePxWidth = stageWidth * STAGE_CELL_SIZE * scale;
-    const stagePxHeight = stageHeight * STAGE_CELL_SIZE * scale;
-    const isOverflowing =
-      stagePxWidth > scrollWrapper.clientWidth || stagePxHeight > scrollWrapper.clientHeight;
-
-    if (!isOverflowing) return;
-
-    const newOffset = centerOnActor(cameraFollowId);
-    if (newOffset) {
-      setOffset(newOffset);
+    const wrap = scrollEl.current;
+    const stageEl = el.current;
+    if (recordingExtent) {
+      return; // rule pictures center on the rule instead
     }
+    if (!wrap || !stageEl || followX === undefined || followY === undefined) {
+      cameraLast.current = null;
+      return;
+    }
+    const next: CameraFollowState = {
+      actorId: cameraFollowId,
+      stageId: stage.id,
+      x: followX,
+      y: followY,
+      tick: world.evaluatedTickFrames,
+      running: playback.running,
+      animating: !!animatingTick,
+    };
+    const move = cameraMoveFor(cameraLast.current, next);
+    cameraLast.current = next;
+    if (!move) {
+      return;
+    }
+
+    // The stage starts at the scroll area's top-left on any axis it overflows
+    // (on the others there's nothing to scroll). Measure the cell size rather
+    // than using `scale`, which catches up with the stage's zoom a render late.
+    const cellPx = stageEl.getBoundingClientRect().width / stageWidth;
+    const target = {
+      // 1-indexed Y-up: cell (x, y) is centered (x - 0.5, stageHeight - y + 0.5)
+      // cells from the stage's top-left corner.
+      left: cameraScrollFor((followX - 0.5) * cellPx, wrap.clientWidth, stageWidth * cellPx),
+      top: cameraScrollFor(
+        (stageHeight - followY + 0.5) * cellPx,
+        wrap.clientHeight,
+        stageHeight * cellPx,
+      ),
+    };
+
+    const glide = cameraGlide.current;
+    if (move === "glide" && glide && glide.left === target.left && glide.top === target.top) {
+      return; // already on its way there
+    }
+    stopCameraGlide();
+
+    if (move === "jump" || followGlideMs <= 0) {
+      wrap.scrollLeft = target.left;
+      wrap.scrollTop = target.top;
+      return;
+    }
+
+    const from = { left: wrap.scrollLeft, top: wrap.scrollTop };
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / followGlideMs);
+      wrap.scrollLeft = from.left + (target.left - from.left) * t;
+      wrap.scrollTop = from.top + (target.top - from.top) * t;
+      cameraGlide.current = t < 1 ? { ...target, frame: requestAnimationFrame(step) } : null;
+    };
+    cameraGlide.current = { ...target, frame: requestAnimationFrame(step) };
   }, [
-    playback.running,
-    centerOnActor,
+    recordingExtent,
+    cameraFollowId,
+    stage.id,
+    followX,
+    followY,
+    followGlideMs,
     stageWidth,
     stageHeight,
-    world.globals?.cameraFollow?.value,
-    scale,
-    recordingExtent,
-    recordingCentered,
+    world.evaluatedTickFrames,
+    playback.running,
+    animatingTick,
   ]);
+
+  // A rule picture centers itself with an offset (see centerOnExtent) that
+  // assumes the view isn't scrolled, and it reuses the stage that was showing
+  // the game. Start it unscrolled, then put the author's view back after.
+  const scrollBeforeRecording = useRef<{ left: number; top: number } | null>(null);
+  useEffect(() => {
+    const wrap = scrollEl.current;
+    const stageEl = el.current;
+    if (!wrap || !stageEl) return;
+    if (recordingCentered) {
+      stopCameraGlide();
+      scrollBeforeRecording.current = { left: wrap.scrollLeft, top: wrap.scrollTop };
+      wrap.scrollLeft = 0;
+      wrap.scrollTop = 0;
+      return;
+    }
+    const saved = scrollBeforeRecording.current;
+    if (!saved) return;
+    scrollBeforeRecording.current = null;
+    // The stage slides back from the rule's spot, and until it gets there the
+    // view can't scroll all the way. Scroll again once it has.
+    const restore = (event?: TransitionEvent) => {
+      if (event && event.target !== stageEl) return;
+      wrap.scrollLeft = saved.left;
+      wrap.scrollTop = saved.top;
+    };
+    restore();
+    stageEl.addEventListener("transitionend", restore);
+    return () => stageEl.removeEventListener("transitionend", restore);
+  }, [recordingCentered]);
 
   const onBlur = () => {
     if (playback.running) {
