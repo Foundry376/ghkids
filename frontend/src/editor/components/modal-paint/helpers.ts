@@ -234,23 +234,4 @@ export function getFlattenedImageData({
   return nextImageData;
 }
 
-export function getFilledSquares(imageData: ImageData | null): Record<string, boolean> {
-  const filled: Record<string, boolean> = {};
-
-  if (!imageData) {
-    return filled;
-  }
-
-  for (let x = 0; x < imageData.width; x += 40) {
-    for (let y = 0; y < imageData.height; y += 40) {
-      forEachInRect({ x, y }, { x: x + 40, y: y + 40 }, (px, py) => {
-        const idx = (py * imageData.width + px) * 4;
-        if (imageData.data[idx + 3] > 0) {
-          filled[`${Math.floor(x / 40)},${Math.floor(y / 40)}`] = true;
-          return "break";
-        }
-      });
-    }
-  }
-  return filled;
-}
+export { getFilledSquares } from "./filled-squares";
