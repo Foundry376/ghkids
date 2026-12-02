@@ -229,10 +229,12 @@ const SpriteDragPreview = ({
  * back into the input each tick clears - without that, a held key would only
  * ever fire once. See utils/held-keys.
  */
-function useGlobalHeldKeys(worldId: string) {
+function useGlobalHeldKeys(worldId: string, playbackRunning: boolean) {
   const dispatch = useDispatch();
   // Identifies this handler's holds among the other live sources.
   const source = useRef<KeySource>({}).current;
+  const playbackRunningRef = useRef(playbackRunning);
+  playbackRunningRef.current = playbackRunning;
 
   useEffect(() => {
     if (!worldId) {
@@ -451,7 +453,7 @@ export const Stage = ({
     }),
   );
 
-  useGlobalHeldKeys(world.id);
+  useGlobalHeldKeys(world.id, playback.running);
 
   // When playback stops, remount the actor sprites so any in-flight CSS
   // transitions snap straight to their final positions.
