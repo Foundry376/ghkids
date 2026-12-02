@@ -402,11 +402,16 @@ export default function WorldOperator(
       const stageActorsForRuleActorIds: { [ruleActorId: string]: Actor } = self
         ? { [rule.mainActorId]: self }
         : {};
-      // A rule actor already standing for one stage actor can't also stand for
-      // another one (it can for the same one again, on another of its squares).
+      const ruleActorIdsForStageActorIds: { [stageActorId: string]: string } = self
+        ? { [self.id]: rule.mainActorId }
+        : {};
+      // Rule actors and stage actors pair up one to one: a pair can meet again
+      // on another square the actor covers, but neither can pair with another.
       const isFreeFor = (ruleActor: Actor, stageActor: Actor) =>
-        !stageActorsForRuleActorIds[ruleActor.id] ||
-        stageActorsForRuleActorIds[ruleActor.id] === stageActor;
+        (!stageActorsForRuleActorIds[ruleActor.id] ||
+          stageActorsForRuleActorIds[ruleActor.id] === stageActor) &&
+        (!ruleActorIdsForStageActorIds[stageActor.id] ||
+          ruleActorIdsForStageActorIds[stageActor.id] === ruleActor.id);
 
       // Initialize details tracking
       const squares: EvaluatedSquare[] = [];
@@ -543,6 +548,7 @@ export default function WorldOperator(
 
             if (match) {
               stageActorsForRuleActorIds[match.id] = s;
+              ruleActorIdsForStageActorIds[s.id] = match.id;
               ruleActorsUsed.add(`${match.id}-${wrappedStagePos.x}-${wrappedStagePos.y}`);
             } else if (!ignoreExtraActors) {
               squarePassed = false;
