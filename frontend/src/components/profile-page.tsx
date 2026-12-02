@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 import { Link } from "react-router-dom";
 
 import { createWorld, deleteWorld, fetchUser, fetchWorldsForUser } from "../actions/main-actions";
+import { byLastChanged } from "../helpers/last-changed";
 import { useAppSelector } from "../hooks/redux";
 import { usePageTitle } from "../hooks/usePageTitle";
 import WorldList, { WorldListEmpty } from "./common/world-list";
@@ -33,7 +34,7 @@ const ProfilePage = () => {
         state.worlds && profile
           ? Object.values(state.worlds)
               .filter((w) => w.userId === profile.id && w.published)
-              .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+              .sort(byLastChanged)
           : null,
     };
   });
