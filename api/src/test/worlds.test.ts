@@ -613,6 +613,42 @@ describe("Worlds API", () => {
       expect(afterSave.unsavedData).to.be.null;
     });
 
+    it("leaves a save that lands while a draft is being written alone", async () => {
+      const { user, authHeader } = await createTestUser("testuser", "password123");
+      const worldRepo = AppDataSource.getRepository(World);
+      const world = await worldRepo.save({
+        name: "Original Name",
+        thumbnail: "#",
+        userId: user.id,
+        data: { saved: true },
+      });
+      const savedAt = new Date("2024-01-02T03:04:05.000Z");
+      const savedAgainAt = new Date("2024-01-02T03:04:06.000Z");
+      await worldRepo.update(world.id, { updatedAt: savedAt });
+
+      // Another save commits just after the draft request has loaded the world.
+      const load = worldRepo.findOneBy.bind(worldRepo);
+      const findStub = sinon.stub(worldRepo, "findOneBy").callsFake(async (where) => {
+        const loaded = await load(where);
+        await worldRepo.update(world.id, { name: "Saved Name", updatedAt: savedAgainAt });
+        return loaded;
+      });
+      try {
+        await request(app)
+          .put(`/worlds/${world.id}?action=saveDraft`)
+          .set("Authorization", authHeader)
+          .send({ data: { draft: true } })
+          .expect(200);
+      } finally {
+        findStub.restore();
+      }
+
+      const after = await worldRepo.findOneByOrFail({ id: world.id });
+      expect(after.updatedAt.toISOString()).to.equal(savedAgainAt.toISOString());
+      expect(after.name).to.equal("Saved Name");
+      expect(after.unsavedData).to.deep.equal({ draft: true });
+    });
+
     it("should delete the world on discard when it was never committed", async () => {
       const { user, authHeader } = await createTestUser("testuser", "password123");
 
