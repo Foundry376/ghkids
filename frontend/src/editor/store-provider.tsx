@@ -6,7 +6,7 @@ import u from "updeep";
 import { EditorState, Game } from "../types";
 import { default as initialData, default as InitialState } from "./reducers/initial-state";
 import configureStore from "./store/configureStore";
-import { hasSavedContentChanged } from "./utils/saved-content";
+import { savedContentMiddleware } from "./utils/saved-content";
 import { getCurrentStage, withSavedStageSelected } from "./utils/selectors";
 import { getStageScreenshot } from "./utils/stage-helpers";
 import { rewindWorldToStart } from "./utils/world-operator";
@@ -93,16 +93,9 @@ export default class StoreProvider extends React.Component<
       ? (u({ ui: { playback: { running: false } } }, openedState) as EditorState)
       : openedState;
 
-    const store = (window.editorStore = configureStore(initialState));
-    let lastState = store.getState();
-    store.subscribe(() => {
-      const nextState = store.getState();
-      const changed = hasSavedContentChanged(lastState, nextState);
-      lastState = nextState;
-      if (changed) {
-        this.props.onWorldChanged();
-      }
-    });
+    const store = (window.editorStore = configureStore(initialState, [
+      savedContentMiddleware(() => this.props.onWorldChanged()),
+    ]));
 
     return {
       editorStore: store,
