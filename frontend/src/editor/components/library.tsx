@@ -30,6 +30,7 @@ import { Character } from "../../types";
 import { useDraggableContainer } from "../../hooks/useDraggableContainer";
 import { useEditorSelector } from "../../hooks/redux";
 import { defaultAppearanceId } from "../utils/character-helpers";
+import { getSelectedActors } from "../utils/selectors";
 import { makeId } from "../utils/utils";
 import Sprite from "./sprites/sprite";
 import { TapToEditLabel } from "./tap-to-edit-label";
@@ -131,13 +132,8 @@ export const Library: React.FC = () => {
   const recordingActorId = useEditorSelector((s) => s.recording.actorId);
   // The appearance shown by the selected actor, when it's the selected character.
   const selectedActorAppearanceId = useEditorSelector((s) => {
-    const { selectedActors, selectedCharacterId } = s.ui;
-    if (!selectedActors) return null;
-    const world = [s.world, s.recording.beforeWorld, s.recording.afterWorld].find(
-      (w) => w.id === selectedActors.worldId,
-    );
-    const actor = world?.stages[selectedActors.stageId]?.actors[selectedActors.actorIds[0]];
-    return actor?.characterId === selectedCharacterId ? actor.appearance : null;
+    const actor = getSelectedActors(s)[0];
+    return actor?.characterId === s.ui.selectedCharacterId ? actor.appearance : null;
   });
 
   const [characterDropdownOpen, setCharacterDropdownOpen] = useState(false);
@@ -260,6 +256,7 @@ export const Library: React.FC = () => {
             appearance={appearanceId}
             dragType="appearance"
             label={character.spritesheet.appearanceNames[appearanceId]}
+            selected={appearanceId === selectedActorAppearanceId}
             labelEditable={ui.selectedToolId === TOOLS.POINTER}
             onDoubleClick={() => dispatch(paintCharacterAppearance(character.id, appearanceId))}
             onClick={(event) => onClickAppearance(event, character.id, appearanceId)}
