@@ -630,7 +630,11 @@ export const ContainerPaneVariables = ({
       <div className="inspector-subnav">
         <Nav pills className="inspector-subnav-pills">
           <NavItem>
-            <NavLink active={subTab === "character"} onClick={() => setSubTab("character")}>
+            <NavLink
+              active={subTab === "character"}
+              onClick={() => setSubTab("character")}
+              title={characterLabel}
+            >
               {characterLabel}
             </NavLink>
           </NavItem>
