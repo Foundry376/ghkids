@@ -1612,15 +1612,24 @@ html {
   }
 }
 
+// One appearance per row with its name, so appearances that look alike (a ball
+// with its arrow pointing different ways) can be told apart.
 .dropdown-menu.with-sprites {
-  min-width: 102px;
-  width: 102px;
+  min-width: 120px;
+  max-width: 240px;
+  max-height: 60vh;
+  overflow-y: auto;
 
   .dropdown-item {
-    width: 50px;
-    box-sizing: border-box;
-    display: inline-block;
-    padding: 5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px 4px 5px;
+  }
+  .appearance-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

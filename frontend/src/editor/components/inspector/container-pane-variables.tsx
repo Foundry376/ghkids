@@ -143,6 +143,7 @@ export const AppearanceDropdown = ({
         {Object.keys(spritesheet.appearances).map((id) => (
           <DropdownItem onClick={() => onChange(id)} key={id}>
             <Sprite spritesheet={spritesheet} appearance={id} fit />
+            <span className="appearance-name">{spritesheet.appearanceNames[id]}</span>
           </DropdownItem>
         ))}
       </DropdownMenu>
