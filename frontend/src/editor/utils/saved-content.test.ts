@@ -48,6 +48,29 @@ describe("hasSavedContentChanged", () => {
     expect(hasSavedContentChanged(initialState, next)).to.equal(true);
   });
 
+  it("ignores a lesson being opened from its link, until a step is taken", () => {
+    // What the tutorial container does when /editor/<id>?lesson=<slug> opens.
+    const opened = reduce(
+      initialState,
+      updateTutorialState({ stepSet: "record-a-rule", stepIndex: 0 }),
+    );
+    expect(opened.ui.tutorial.stepSet).to.equal("record-a-rule");
+    expect(hasSavedContentChanged(initialState, opened)).to.equal(false);
+
+    const stepped = reduce(opened, updateTutorialState({ stepIndex: 1 }));
+    expect(stepped.ui.tutorial).to.deep.equal({ stepSet: "record-a-rule", stepIndex: 1 });
+    expect(hasSavedContentChanged(opened, stepped)).to.equal(true);
+  });
+
+  it("notices a lesson being finished or switched", () => {
+    const inLesson = reduce(
+      initialState,
+      updateTutorialState({ stepSet: "record-a-rule", stepIndex: 3 }),
+    );
+    const finished = reduce(inLesson, updateTutorialState({ stepSet: undefined, stepIndex: 3 }));
+    expect(hasSavedContentChanged(inLesson, finished)).to.equal(true);
+  });
+
   it("notices a change to the characters", () => {
     const next = { ...initialState, characters: { ...initialState.characters } };
     expect(hasSavedContentChanged(initialState, next)).to.equal(true);

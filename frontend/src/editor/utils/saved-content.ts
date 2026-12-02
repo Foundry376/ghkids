@@ -13,11 +13,27 @@ import { EditorState } from "../../types";
  * action, so compare what's inside: everything but the stages by identity,
  * and the stages one by one.
  */
+function hasLessonProgressChanged(
+  prev: EditorState["ui"]["tutorial"],
+  next: EditorState["ui"]["tutorial"],
+): boolean {
+  if (prev === next) {
+    return false;
+  }
+  if (prev.stepIndex !== next.stepIndex) {
+    return true;
+  }
+  // Opening a lesson (or the tour after copying a game) from its link fills in
+  // which one it is before anything has happened. That alone isn't progress:
+  // it would write a draft on open. It's saved with the first step taken.
+  return prev.stepSet !== undefined && prev.stepSet !== next.stepSet;
+}
+
 export function hasSavedContentChanged(prev: EditorState, next: EditorState): boolean {
   if (
     prev.characters !== next.characters ||
     prev.characterZOrder !== next.characterZOrder ||
-    prev.ui.tutorial !== next.ui.tutorial
+    hasLessonProgressChanged(prev.ui.tutorial, next.ui.tutorial)
   ) {
     return true;
   }
