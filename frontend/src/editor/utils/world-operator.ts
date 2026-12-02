@@ -57,7 +57,12 @@ import {
 } from "./stage-helpers";
 import { deepClone, makeId } from "./utils";
 import { coerceToBoundedInteger } from "./variable-coercion";
-import { CONTAINER_TYPES, FLOW_BEHAVIORS, MAX_LOOP_ITERATIONS } from "./world-constants";
+import {
+  CONTAINER_TYPES,
+  FLOW_BEHAVIORS,
+  MAX_HISTORY_LENGTH,
+  MAX_LOOP_ITERATIONS,
+} from "./world-constants";
 
 /**
  * Unticks the world until its history is exhausted, returning it to the state
@@ -1086,9 +1091,12 @@ export default function WorldOperator(
       evaluatedRuleDetails: u.constant(evaluatedRuleDetails),
       evaluatedTickFrames: frameAccumulator.getFrames(),
       evaluatedSounds: u.constant(Array.from(new Set(sounds))),
+      // Keep the newest MAX_HISTORY_LENGTH entries. (A negative start counts
+      // from the end, so slicing from `length - max` kept only the newest
+      // `max - length` entries once the history was half full.)
       history: (values: HistoryItem[]) =>
         evaluatedSomeRule && historyDelta
-          ? [...values.slice(values.length - 500), historyDelta]
+          ? [...values.slice(-(MAX_HISTORY_LENGTH - 1)), historyDelta]
           : values,
     };
 
