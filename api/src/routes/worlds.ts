@@ -331,7 +331,7 @@ router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
     }
     world.description = textFieldFrom(req.body, world, "description");
     world.credits = textFieldFrom(req.body, world, "credits");
-    // Don't update updatedAt when saving draft
+    // Don't update updatedAt when saving draft (see below)
   }
 
   // Editors loaded before published versions existed publish and unpublish by
@@ -345,7 +345,22 @@ router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
     await publishVersion(world);
   }
 
+  const lastSavedAt = world.updatedAt;
   await AppDataSource.getRepository(World).save(world);
+
+  // updatedAt is when the game was last saved: the editor offers a draft only
+  // if it's newer than that. TypeORM stamps an @UpdateDateColumn on every
+  // save, which would put it a moment after a draft's unsavedDataUpdatedAt,
+  // so put it back for anything but a save.
+  if (action !== "save") {
+    await AppDataSource.getRepository(World)
+      .createQueryBuilder()
+      .update()
+      .set({ updatedAt: lastSavedAt })
+      .where("id = :id", { id: world.id })
+      .execute();
+    world.updatedAt = lastSavedAt;
+  }
 
   res.json(
     Object.assign({}, world.serialize(), {

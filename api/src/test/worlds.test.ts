@@ -570,6 +570,49 @@ describe("Worlds API", () => {
       expect(afterSave.thumbnail).to.equal("committed-thumbnail");
     });
 
+    it("keeps updatedAt as the last save's time when a draft is saved", async () => {
+      const { user, authHeader } = await createTestUser("testuser", "password123");
+      const worldRepo = AppDataSource.getRepository(World);
+      const world = await worldRepo.save({
+        name: "Original Name",
+        thumbnail: "#",
+        userId: user.id,
+        data: { saved: true },
+      });
+      const savedAt = new Date("2024-01-02T03:04:05.000Z");
+      await worldRepo
+        .createQueryBuilder()
+        .update()
+        .set({ updatedAt: savedAt })
+        .where("id = :id", { id: world.id })
+        .execute();
+
+      // The editor offers a draft when it's newer than the last save, so a
+      // draft mustn't move the last save's time up to its own.
+      const res = await request(app)
+        .put(`/worlds/${world.id}?action=saveDraft`)
+        .set("Authorization", authHeader)
+        .send({ name: "Draft Name", data: { draft: true } })
+        .expect(200);
+      expect(res.body.updatedAt).to.equal(savedAt.toISOString());
+
+      const afterDraft = await worldRepo.findOneByOrFail({ id: world.id });
+      expect(afterDraft.updatedAt.toISOString()).to.equal(savedAt.toISOString());
+      expect(afterDraft.unsavedData).to.deep.equal({ draft: true });
+      expect(afterDraft.name).to.equal("Draft Name");
+      expect(afterDraft.unsavedDataUpdatedAt!.getTime()).to.be.greaterThan(savedAt.getTime());
+
+      // An explicit save still moves it.
+      await request(app)
+        .put(`/worlds/${world.id}?action=save`)
+        .set("Authorization", authHeader)
+        .send({ data: { saved: 2 } })
+        .expect(200);
+      const afterSave = await worldRepo.findOneByOrFail({ id: world.id });
+      expect(afterSave.updatedAt.getTime()).to.be.greaterThan(savedAt.getTime());
+      expect(afterSave.unsavedData).to.be.null;
+    });
+
     it("should delete the world on discard when it was never committed", async () => {
       const { user, authHeader } = await createTestUser("testuser", "password123");
 
