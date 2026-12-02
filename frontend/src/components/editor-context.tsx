@@ -14,6 +14,9 @@ export const EditorContext = React.createContext<{
   isFullscreen: boolean;
   canFullscreen: boolean;
   toggleFullscreen: () => void;
+  /** Whether other players may copy the game. A setting on the game, not part of it. */
+  allowCopies: boolean;
+  setAllowCopies: (allowCopies: boolean) => void;
 }>({
   usingLocalStorage: false,
   saveWorldAnd: () => new Error(),
@@ -27,4 +30,6 @@ export const EditorContext = React.createContext<{
   isFullscreen: false,
   canFullscreen: false,
   toggleFullscreen: () => undefined,
+  allowCopies: true,
+  setAllowCopies: () => undefined,
 });

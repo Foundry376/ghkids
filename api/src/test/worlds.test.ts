@@ -898,26 +898,56 @@ describe("Worlds API", () => {
       expect(after.allowCopies).to.equal(false);
     });
 
-    it("tells players whether they've copied the game before", async () => {
-      const { world, otherAuth } = await publishedGame();
-      const before = await request(app)
-        .get(`/worlds/${world.id}`)
-        .set("Authorization", otherAuth)
+    it("lets the author change whether players can copy it without publishing again", async () => {
+      const { world, authHeader, otherAuth } = await publishedGame();
+      const { publishedVersionId } = await AppDataSource.getRepository(World).findOneByOrFail({
+        id: world.id,
+      });
+      await request(app)
+        .put(`/worlds/${world.id}/publish`)
+        .set("Authorization", authHeader)
+        .send({ allowCopies: false })
         .expect(200);
-      expect(before.body.copiedByMe).to.equal(false);
+      await request(app)
+        .post(`/worlds?from=${world.id}&fork=true`)
+        .set("Authorization", otherAuth)
+        .expect(403);
 
+      // Editing the title alone keeps the setting, and none of it republishes.
+      await request(app)
+        .put(`/worlds/${world.id}/publish`)
+        .set("Authorization", authHeader)
+        .send({ name: "Renamed" })
+        .expect(200);
+      const after = await AppDataSource.getRepository(World).findOneByOrFail({ id: world.id });
+      expect(after.allowCopies).to.equal(false);
+      expect(after.publishedVersionId).to.equal(publishedVersionId);
+
+      await request(app)
+        .put(`/worlds/${world.id}/publish`)
+        .set("Authorization", authHeader)
+        .send({ allowCopies: true })
+        .expect(200);
       await request(app)
         .post(`/worlds?from=${world.id}&fork=true`)
         .set("Authorization", otherAuth)
         .expect(200);
-      const after = await request(app)
-        .get(`/worlds/${world.id}`)
+    });
+
+    it("lists a player's remixes with the game they came from", async () => {
+      // The play page looks here before someone copies a game a second time.
+      const { world, otherAuth } = await publishedGame();
+      await request(app)
+        .post(`/worlds?from=${world.id}&fork=true`)
         .set("Authorization", otherAuth)
         .expect(200);
-      expect(after.body.copiedByMe).to.equal(true);
-
-      const anon = await request(app).get(`/worlds/${world.id}`).expect(200);
-      expect(anon.body.copiedByMe).to.equal(false);
+      const mine = await request(app)
+        .get(`/worlds?user=me`)
+        .set("Authorization", otherAuth)
+        .expect(200);
+      expect(
+        mine.body.map((w: { forkParent: { id: number } | null }) => w.forkParent?.id),
+      ).to.include(world.id);
     });
 
     it("takes an unpublished game off the Public Games page and keeps its versions", async () => {

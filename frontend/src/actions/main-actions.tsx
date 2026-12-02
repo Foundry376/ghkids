@@ -152,6 +152,8 @@ export function unpublishWorld(id: ID) {
  * looking at changes: the published game's info goes straight to players and
  * leaves the author's latest save alone, and editing the latest save leaves
  * the published game alone. Neither touches the saved game or any unsaved draft.
+ * `allowCopies` is only taken along with the published game's info; leaving
+ * it out keeps the game's setting.
  */
 export function updateWorldInfo(
   id: ID,
@@ -159,13 +161,14 @@ export function updateWorldInfo(
     name,
     description,
     credits,
-  }: { name: string; description: string | null; credits: string | null },
+    allowCopies,
+  }: { name: string; description: string | null; credits: string | null; allowCopies?: boolean },
   version: Game["version"] = "latest",
 ) {
   return async function (dispatch: Dispatch<MainActions>) {
     const saved = await makeRequest<Game>(
       version === "published" ? `/worlds/${id}/publish` : `/worlds/${id}`,
-      { method: "PUT", json: { name, description, credits } },
+      { method: "PUT", json: { name, description, credits, allowCopies } },
     );
     // Take only what changed. The PUT response is the bare world - no user or
     // fork parent - and the play page reads world.user, so storing the whole
@@ -180,6 +183,7 @@ export function updateWorldInfo(
             name: saved.name,
             description: saved.description,
             credits: saved.credits ?? null,
+            allowCopies: saved.allowCopies,
           },
         ],
       });

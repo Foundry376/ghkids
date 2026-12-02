@@ -12,10 +12,25 @@ import { useAppSelector } from "../hooks/redux";
 import { useDismissibleMenu } from "../hooks/useDismissibleMenu";
 import { FULLSCREEN_SHORTCUT_LABEL, useFullscreen } from "../hooks/useFullscreen";
 import { usePageTitle } from "../hooks/usePageTitle";
-import { EditorState } from "../types";
+import { makeRequest } from "../helpers/api";
+import { EditorState, Game } from "../types";
 import PageMessage from "./common/page-message";
 
 import "./play-page.scss";
+
+/**
+ * Whether the signed-in player already has a remix of this game in My Games.
+ * Asked only when they go to copy it. If it can't be found out, the copy goes
+ * ahead without asking.
+ */
+async function alreadyCopied(worldId: number) {
+  try {
+    const mine = await makeRequest<Game[]>(`/worlds`, { query: { user: "me" } });
+    return mine.some((w) => w.forkParent?.id === worldId);
+  } catch {
+    return false;
+  }
+}
 
 const PlayPage: React.FC = () => {
   const { worldId } = useParams<{ worldId: string }>();
@@ -137,7 +152,7 @@ const PlayPage: React.FC = () => {
   // The author copies the version they're playing. Anyone else remixes it, if
   // the author allows it.
   const canCopy = isOwner || world?.allowCopies !== false;
-  const onCopy = () => {
+  const onCopy = async () => {
     if (!world) return;
     if (
       isOwner &&
@@ -149,7 +164,8 @@ const PlayPage: React.FC = () => {
     }
     if (
       !isOwner &&
-      world.copiedByMe &&
+      me &&
+      (await alreadyCopied(world.id)) &&
       !window.confirm(
         "You've already made a copy of this game. Are you sure you want to make another one?",
       )
@@ -165,10 +181,13 @@ const PlayPage: React.FC = () => {
 
   // The author can fix the title, description and credits right here, where
   // they're looking at them, instead of unpublishing and publishing again.
+  // Whether players may copy the game is a setting on the game, so it's only
+  // offered with the published game's info, not the author's latest save.
   const [editingInfo, setEditingInfo] = useState<{
     name: string;
     description: string;
     credits: string;
+    allowCopies: boolean;
   } | null>(null);
   const [savingInfo, setSavingInfo] = useState(false);
   const onSaveInfo = async () => {
@@ -182,6 +201,7 @@ const PlayPage: React.FC = () => {
             name: editingInfo.name.trim(),
             description: editingInfo.description.trim() || null,
             credits: editingInfo.credits.trim() || null,
+            allowCopies: world.version === "published" ? editingInfo.allowCopies : undefined,
           },
           world.version,
         ),
@@ -257,6 +277,12 @@ const PlayPage: React.FC = () => {
                       Copy to My Games
                     </DropdownItem>
                   </>
+                )}
+                {isOwner && (
+                  <DropdownItem onClick={() => (window.location.href = `/editor/${world.id}`)}>
+                    <i className="fa fa-pencil fa-fw" style={{ marginRight: 8 }} />
+                    Edit in My Games
+                  </DropdownItem>
                 )}
                 <DropdownItem divider />
                 <DropdownItem onClick={() => (window.location.href = "/")}>
@@ -356,6 +382,18 @@ const PlayPage: React.FC = () => {
                 aria-label="Description"
                 onChange={(e) => setEditingInfo({ ...editingInfo, description: e.target.value })}
               />
+              {world.version === "published" && (
+                <label className="play-landing__edit-info-allow-copies">
+                  <input
+                    type="checkbox"
+                    checked={editingInfo.allowCopies}
+                    onChange={(e) =>
+                      setEditingInfo({ ...editingInfo, allowCopies: e.target.checked })
+                    }
+                  />
+                  Let other players copy this game
+                </label>
+              )}
               <div className="play-landing__edit-info-buttons">
                 <Button size="sm" outline color="light" onClick={() => setEditingInfo(null)}>
                   Cancel
@@ -383,6 +421,7 @@ const PlayPage: React.FC = () => {
                       name: world.name,
                       description: world.description ?? "",
                       credits: world.credits ?? "",
+                      allowCopies: world.allowCopies !== false,
                     })
                   }
                 >

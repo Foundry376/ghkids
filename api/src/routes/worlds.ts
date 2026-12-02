@@ -139,19 +139,12 @@ router.get("/worlds/:objectId", optionalUserFromAuth, async (req, res) => {
   // The owner gets both data and unsavedData - the editor decides which to use.
   // Anyone else gets the published version: the author's saves and unsaved
   // draft stay private until they publish them. `version` says which one this is.
-  // `copiedByMe` lets the play page check before someone copies a game twice.
   const published = seesPublished(world, req.user, req.query.version);
   res.json(
     Object.assign({}, serializeFor(world, req.user, published), {
       data: published ? (await publishedVersionWithData(world)).data : world.data,
       unsavedData: isOwner(world, req.user) && !published ? (world.unsavedData ?? null) : null,
       version: published ? "published" : "latest",
-      copiedByMe:
-        !!req.user &&
-        (await AppDataSource.getRepository(World).existsBy({
-          userId: req.user.id,
-          forkParentId: world.id,
-        })),
     }),
   );
 });
@@ -396,11 +389,12 @@ router.post("/worlds/:objectId/publish", userFromAuth, async (req, res) => {
 });
 
 /**
- * Change the published game's title, description and credits - what the
- * author does from its play page. A field the author has since changed in
- * their working copy (a rename they haven't published yet) keeps that change;
- * one that still matches what's published changes along with it, so the next
- * publish doesn't undo the fix.
+ * Change the published game's title, description and credits, and whether
+ * other players may copy it - what the author does from its play page. A
+ * field the author has since changed in their working copy (a rename they
+ * haven't published yet) keeps that change; one that still matches what's
+ * published changes along with it, so the next publish doesn't undo the fix.
+ * Changing whether players may copy it doesn't publish the game again.
  */
 router.put("/worlds/:objectId/publish", userFromAuth, async (req, res) => {
   if (!req.user) {
@@ -429,6 +423,9 @@ router.put("/worlds/:objectId/publish", userFromAuth, async (req, res) => {
   if (world.name === before.name) world.name = version.name;
   if (world.description === before.description) world.description = version.description;
   if (world.credits === before.credits) world.credits = version.credits;
+  if (typeof req.body.allowCopies === "boolean") {
+    world.allowCopies = req.body.allowCopies;
+  }
   await AppDataSource.getRepository(World).save(world);
   res.json(world.serialize(true));
 });
