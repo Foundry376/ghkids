@@ -14,6 +14,7 @@ import {
   pointIsInside,
   pointIsOutside,
   resolveRuleValue,
+  ruleValueTargetExists,
   sortActorIdsByTickOrder,
   stagePositionsBetween,
   stageSquareForPixelOffset,
@@ -1263,6 +1264,30 @@ describe("stage-helpers", () => {
     it("treats characters missing from the z-order as bottom-most", () => {
       const actors = [actor("a", "unknown"), actor("b", "known")];
       expect(byTickOrder(actors, ["known"])).to.deep.equal(["b", "a"]);
+    });
+  });
+
+  describe("ruleValueTargetExists", () => {
+    const world = {
+      globals: { score: { id: "score", name: "Score", value: "0" } } as unknown as Globals,
+      stageVariables: { speed: { id: "speed", name: "Speed" } },
+    };
+    const actors = { hero: { id: "hero" } as Actor };
+
+    it("finds world variables, level variables and actors that are there", () => {
+      expect(ruleValueTargetExists({ globalId: "score" }, world, actors)).to.equal(true);
+      expect(ruleValueTargetExists({ stageVariableId: "speed" }, world, actors)).to.equal(true);
+      expect(ruleValueTargetExists({ actorId: "hero", variableId: "hp" }, world, actors)).to.equal(
+        true,
+      );
+    });
+
+    it("rejects ones that aren't, like a character variable passed off as a world one", () => {
+      expect(ruleValueTargetExists({ globalId: "var:hp" }, world, actors)).to.equal(false);
+      expect(ruleValueTargetExists({ stageVariableId: "gone" }, world, actors)).to.equal(false);
+      expect(ruleValueTargetExists({ actorId: "removed", variableId: "hp" }, world, actors)).to.equal(
+        false,
+      );
     });
   });
 });
