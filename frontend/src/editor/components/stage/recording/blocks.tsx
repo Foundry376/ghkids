@@ -9,7 +9,7 @@ import {
   WorldMinimal,
 } from "../../../../types";
 import { getCurrentStageForWorld } from "../../../utils/selectors";
-import { ruleValueFromDragPayload } from "../../../utils/stage-helpers";
+import { ruleValueFromDragPayload, ruleValueTargetExists } from "../../../utils/stage-helpers";
 import { TransformLabels } from "../../inspector/transform-images";
 import Sprite from "../../sprites/sprite";
 import { actorLabel, RuleActorsContext } from "./rule-actors";
@@ -209,7 +209,9 @@ export const VariableBlock = ({
       return;
     }
     const dropped = ruleValueFromDragPayload(e.dataTransfer.getData("variable"));
-    if (dropped && !("constant" in dropped)) {
+    // A variable that isn't in this picture (a character's defaults, an actor
+    // the rule has removed) would leave the row pointing at nothing.
+    if (dropped && ruleValueTargetExists(dropped, world, actors)) {
       onChange(dropped);
       e.stopPropagation();
     }
