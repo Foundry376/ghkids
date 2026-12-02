@@ -1290,6 +1290,28 @@ export const Stage = ({
     });
   };
 
+  // Grab handle for an arrival box whose square is occupied. The box itself
+  // lets presses through to the actor, but this child takes them (and they
+  // bubble to the box's onMouseDown), so the destination can still be moved.
+  const renderDoorDestinationHandle = () => (
+    <div
+      className="door-destination-handle"
+      title="Drag to move where the door sends things"
+      style={{
+        position: "absolute",
+        top: -2,
+        right: -2,
+        width: 12,
+        height: 12,
+        borderRadius: 2,
+        border: "1px solid white",
+        backgroundColor: "#ff9500",
+        cursor: "grab",
+        pointerEvents: "auto",
+      }}
+    />
+  );
+
   const renderDoorDestinations = () => {
     if (playback.running) return null;
 
@@ -1333,12 +1355,15 @@ export const Stage = ({
             boxShadow: "0 0 0 1px rgba(255,149,0,0.4) inset",
             backgroundColor: active ? "rgba(255,149,0,0.15)" : "transparent",
             cursor: "grab",
-            // An actor standing on the square wins the press; the box is only
-            // grabbable from an empty square.
-            pointerEvents: covered ? "none" : "auto",
+            // An actor standing on the square wins a press inside the box;
+            // the box is then dragged by its corner handle. While dragging,
+            // the box takes the mouseup so the actor under it isn't clicked.
+            pointerEvents: covered && !active ? "none" : "auto",
             zIndex: 999,
           }}
-        />,
+        >
+          {covered && renderDoorDestinationHandle()}
+        </div>,
       );
     }
 
@@ -1376,12 +1401,15 @@ export const Stage = ({
             boxShadow: "0 0 0 1px rgba(255,149,0,0.4) inset",
             backgroundColor: active ? "rgba(255,149,0,0.15)" : "transparent",
             cursor: "grab",
-            // An actor standing on the square wins the press; the box is only
-            // grabbable from an empty square.
-            pointerEvents: covered ? "none" : "auto",
+            // An actor standing on the square wins a press inside the box;
+            // the box is then dragged by its corner handle. While dragging,
+            // the box takes the mouseup so the actor under it isn't clicked.
+            pointerEvents: covered && !active ? "none" : "auto",
             zIndex: 998,
           }}
-        />,
+        >
+          {covered && renderDoorDestinationHandle()}
+        </div>,
       );
     }
 

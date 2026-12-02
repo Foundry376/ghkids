@@ -30,7 +30,9 @@ export function computeDoorDefaultDestination(
  * Is any actor standing on a door's arrival square? The orange arrival box is
  * drawn on top of the actors, so when the square is occupied it must let
  * presses through — otherwise grabbing the actor there would move the door's
- * destination (often a door on another level) instead of the actor.
+ * destination (often a door on another level) instead of the actor. The box
+ * then shows a small corner handle so it can still be dragged (floor tiles
+ * often fill every square).
  */
 export function doorDestinationIsCovered(
   actors: { [actorId: string]: Actor },
