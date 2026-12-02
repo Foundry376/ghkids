@@ -653,6 +653,37 @@ describe("data-migrations", () => {
       });
     });
 
+    describe("games that need no migration", () => {
+      it("leaves rule boxes alone, so a saved game keeps its playback speed", () => {
+        // A game the editor already migrated and saved, after the author added
+        // a rule box (which the editor makes without conditions or actions).
+        const saved = applyDataMigrations(makeMinimalGame({})) as any;
+        saved.data.characters.char1 = {
+          id: "char1",
+          name: "Character",
+          rules: [
+            {
+              id: "idle",
+              type: "group-event",
+              event: "idle",
+              rules: [
+                { id: "flow1", type: "group-flow", name: "Box", behavior: "random", rules: [] },
+              ],
+            },
+          ],
+          spritesheet: { appearances: {}, appearanceNames: {} },
+          variables: {},
+        };
+        saved.data.ui = { playback: { speed: 250, running: false } };
+
+        const migrated = applyDataMigrations(JSON.parse(JSON.stringify(saved))) as any;
+        const events = migrated.data.characters.char1.rules[0];
+        expect(events.actions).to.be.undefined;
+        expect(events.rules[0].conditions).to.be.undefined;
+        expect(migrated.data.ui.playback.speed).to.equal(250);
+      });
+    });
+
     describe("game structure preservation", () => {
       it("should preserve game metadata", () => {
         const game = makeMinimalGame({});
