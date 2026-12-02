@@ -29,7 +29,19 @@ export default function charactersReducer(
 ) {
   switch (action.type) {
     case Types.UPSERT_CHARACTER: {
-      return u.updateIn(action.characterId, action.values, state);
+      let next = u.updateIn(action.characterId, action.values, state);
+      // An appearance's info describes its whole saved picture, so replace it
+      // rather than merging into the old one. Merging kept squares that had
+      // been erased in `filled`.
+      const appearanceInfo = action.values.spritesheet?.appearanceInfo ?? {};
+      for (const [appearanceId, info] of Object.entries(appearanceInfo)) {
+        next = u.updateIn(
+          [action.characterId, "spritesheet", "appearanceInfo", appearanceId],
+          u.constant(info),
+          next,
+        );
+      }
+      return next;
     }
 
     case Types.DELETE_CHARACTER: {

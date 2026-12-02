@@ -14,6 +14,7 @@ import {
 import {
   adjustForAppearanceAnchorChange,
   createCharacterFlowContainer,
+  upsertCharacter,
 } from "../actions/characters-actions";
 import { deleteCharacter } from "../actions/characters-actions";
 import { deleteCharacterVariable } from "../actions/characters-actions";
@@ -350,6 +351,63 @@ describe("characters-reducer scrub", () => {
       expect(aLoopAfter.loopCount).to.deep.equal({ constant: 2 });
       const bLoopAfter = after["hero-b"].rules[0] as RuleTreeFlowLoopItem;
       expect(bLoopAfter.loopCount).to.deep.equal({ variableId: "hp" });
+    });
+  });
+});
+
+describe("characters-reducer UPSERT_CHARACTER", () => {
+  const twoByTwo = {
+    anchor: { x: 0, y: 0 },
+    width: 2,
+    height: 2,
+    filled: { "0,0": true, "1,0": true, "0,1": true, "1,1": true },
+    variableOverlay: { showVariables: true, visibleVariables: { score: true } },
+  };
+  const state: Characters = {
+    sign: makeCharacter({
+      id: "sign",
+      spritesheet: {
+        appearances: { default: ["data:old"], other: ["data:other"] },
+        appearanceNames: { default: "Default", other: "Other" },
+        appearanceInfo: { default: twoByTwo, other: twoByTwo },
+      },
+    }),
+  };
+
+  it("replaces a saved appearance's info, so an erased square stops being filled", () => {
+    const next = reduce(
+      state,
+      upsertCharacter("sign", {
+        spritesheet: {
+          appearances: { default: ["data:new"] },
+          appearanceInfo: {
+            default: {
+              anchor: { x: 1, y: 0 },
+              width: 2,
+              height: 2,
+              filled: { "1,0": true, "0,1": true, "1,1": true },
+              variableOverlay: { showVariables: false, visibleVariables: {} },
+            },
+          },
+        },
+      }),
+    );
+    expect(next.sign.spritesheet.appearanceInfo!.default).to.deep.equal({
+      anchor: { x: 1, y: 0 },
+      width: 2,
+      height: 2,
+      filled: { "1,0": true, "0,1": true, "1,1": true },
+      variableOverlay: { showVariables: false, visibleVariables: {} },
+    });
+    expect(next.sign.spritesheet.appearances.default).to.deep.equal(["data:new"]);
+  });
+
+  it("leaves other appearances and other fields alone", () => {
+    const next = reduce(state, upsertCharacter("sign", { name: "Big Sign" }));
+    expect(next.sign.name).to.equal("Big Sign");
+    expect(next.sign.spritesheet.appearanceInfo).to.deep.equal({
+      default: twoByTwo,
+      other: twoByTwo,
     });
   });
 });
