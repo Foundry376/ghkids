@@ -241,4 +241,41 @@ describe("world-operator integration", () => {
       expect(result.evaluatedSounds).to.deep.equal([]);
     });
   });
+
+  describe("previewing a rule that changes the level", () => {
+    const rule = makeRule({
+      id: "next-level",
+      mainActorId: "rule-actor",
+      actors: { "rule-actor": makeActor({ id: "rule-actor", characterId: "char-1" }) },
+      actions: [
+        { type: "move", actorId: "rule-actor", offset: { x: 1, y: 0 } },
+        {
+          type: "global",
+          global: "selectedStageId",
+          operation: "set",
+          value: { constant: "stage-2" },
+        },
+      ],
+    });
+    const characters = { "char-1": makeCharacter({ id: "char-1" }) };
+    const level1 = makeStage({ id: "stage-1", actors: {} });
+    const level2 = makeStage({
+      id: "stage-2",
+      actors: {
+        other: makeActor({ id: "other", characterId: "char-1", position: { x: 5, y: 5 } }),
+      },
+    });
+    const world = makeWorld({ stage: level1 });
+    world.stages[level2.id] = level2;
+
+    it("shows the rule's actors on its own level after the actions", () => {
+      const result = WorldOperator(world, characters).resetForRule(rule, {
+        offset: { x: 1, y: 1 },
+        applyActions: true,
+      }) as World;
+      expect(result.globals.selectedStageId.value).to.equal("stage-1");
+      expect(result.stages["stage-1"].actors["rule-actor"].position).to.deep.equal({ x: 2, y: 1 });
+      expect(result.stages["stage-2"]).to.equal(level2);
+    });
+  });
 });
