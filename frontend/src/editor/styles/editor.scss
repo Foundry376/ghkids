@@ -982,8 +982,15 @@ html {
   .inspector-subnav-pills {
     min-width: 0;
     gap: 0;
+    // Stay on one row: a long character name shortens with "…" instead of
+    // pushing Level / World onto a second row and the boxes below down.
+    flex-wrap: nowrap;
 
+    .nav-item {
+      flex-shrink: 0;
+    }
     .nav-item:first-child {
+      flex-shrink: 1;
       min-width: 0;
       overflow: hidden;
     }
