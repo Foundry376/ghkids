@@ -36,6 +36,7 @@ import { STAGE_CELL_SIZE, TOOLS } from "../../constants/constants";
 import {
   computeDoorDefaultDestination,
   DOOR_VARIABLE_IDS,
+  doorDestinationIsCovered,
   IncomingDoorDestination,
 } from "../../utils/door-constants";
 import {
@@ -1272,6 +1273,7 @@ export const Stage = ({
 
       const active = doorDestDrag?.actorId === actor.id;
       const pos = active ? doorDestDrag!.position : { x: destX, y: destY };
+      const covered = doorDestinationIsCovered(stage.actors, characters, { x: destX, y: destY });
 
       nodes.push(
         <div
@@ -1289,7 +1291,9 @@ export const Stage = ({
             boxShadow: "0 0 0 1px rgba(255,149,0,0.4) inset",
             backgroundColor: active ? "rgba(255,149,0,0.15)" : "transparent",
             cursor: "grab",
-            pointerEvents: "auto",
+            // An actor standing on the square wins the press; the box is only
+            // grabbable from an empty square.
+            pointerEvents: covered ? "none" : "auto",
             zIndex: 999,
           }}
         />,
@@ -1302,6 +1306,10 @@ export const Stage = ({
     for (const incoming of doorsPointingHere ?? []) {
       const active = doorDestDrag?.actorId === incoming.sourceActorId;
       const pos = active ? doorDestDrag!.position : { x: incoming.destX, y: incoming.destY };
+      const covered = doorDestinationIsCovered(stage.actors, characters, {
+        x: incoming.destX,
+        y: incoming.destY,
+      });
       nodes.push(
         <div
           key={`door-dest-incoming-${incoming.sourceStageId}-${incoming.sourceActorId}`}
@@ -1326,7 +1334,9 @@ export const Stage = ({
             boxShadow: "0 0 0 1px rgba(255,149,0,0.4) inset",
             backgroundColor: active ? "rgba(255,149,0,0.15)" : "transparent",
             cursor: "grab",
-            pointerEvents: "auto",
+            // An actor standing on the square wins the press; the box is only
+            // grabbable from an empty square.
+            pointerEvents: covered ? "none" : "auto",
             zIndex: 998,
           }}
         />,
