@@ -862,8 +862,9 @@ html {
     display: flex;
     flex-direction: row;
     flex-shrink: 0;
-    min-height: 130px;
-    max-height: 170px;
+    // A fixed height, so selecting a character with more or fewer appearances
+    // doesn't resize the stage above. Extra rows scroll inside the item grid.
+    height: 170px;
 
     .panel {
       display: flex;
