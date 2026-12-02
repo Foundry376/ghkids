@@ -14,6 +14,7 @@ import {
   pointIsInside,
   pointIsOutside,
   resolveRuleValue,
+  shiftOntoStage,
   sortActorIdsByTickOrder,
   stagePositionsBetween,
   stageSquareForPixelOffset,
@@ -1221,6 +1222,35 @@ describe("stage-helpers", () => {
           dragOffset: { dragLeft: 10, dragTop: 10 },
         }),
       ).to.deep.equal({ x: 5, y: stageHeight - 6 });
+    });
+  });
+
+  describe("shiftOntoStage", () => {
+    // A 3x3 block of squares with its top-left at (x, y), Y-up.
+    const block = (x: number, y: number) =>
+      [0, 1, 2].flatMap((dx) => [0, 1, 2].map((dy) => ({ x: x + dx, y: y - dy })));
+
+    it("leaves a sprite that is on the stage alone", () => {
+      expect(shiftOntoStage([{ x: 1, y: 10 }], 20, 10)).to.deep.equal({ x: 0, y: 0 });
+      expect(shiftOntoStage([{ x: 20, y: 1 }], 20, 10)).to.deep.equal({ x: 0, y: 0 });
+    });
+
+    it("moves a one-square sprite that landed a square past an edge back onto it", () => {
+      expect(shiftOntoStage([{ x: 6, y: 11 }], 20, 10)).to.deep.equal({ x: 0, y: -1 });
+      expect(shiftOntoStage([{ x: 0, y: 0 }], 20, 10)).to.deep.equal({ x: 1, y: 1 });
+      expect(shiftOntoStage([{ x: 21, y: 5 }], 20, 10)).to.deep.equal({ x: -1, y: 0 });
+    });
+
+    it("leaves a big sprite that still overlaps the stage where it was dropped", () => {
+      // Grabbed near its bottom-right and dropped in the first column and top row.
+      expect(shiftOntoStage(block(-1, 12), 20, 10)).to.deep.equal({ x: 0, y: 0 });
+      // Hanging off the right and bottom edges.
+      expect(shiftOntoStage(block(19, 2), 20, 10)).to.deep.equal({ x: 0, y: 0 });
+    });
+
+    it("moves a big sprite that is entirely past an edge only until it touches it", () => {
+      expect(shiftOntoStage(block(-3, 5), 20, 10)).to.deep.equal({ x: 2, y: 0 });
+      expect(shiftOntoStage(block(5, 14), 20, 10)).to.deep.equal({ x: 0, y: -2 });
     });
   });
 

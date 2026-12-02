@@ -52,6 +52,7 @@ import {
   buildActorSelection,
   getVariableValue,
   pointIsOutside,
+  shiftOntoStage,
   sortActorsByZOrder,
   stagePositionsBetween,
   stageSquareForPixelOffset,
@@ -712,6 +713,13 @@ export const Stage = ({
     const anchorCharacter = characters[anchorActor.characterId];
 
     applyAnchorAdjustment(position, anchorCharacter, anchorActor);
+    const onStage = shiftOntoStage(
+      actorFilledPoints({ ...anchorActor, position }, characters),
+      stageWidth,
+      stageHeight,
+    );
+    position.x += onStage.x;
+    position.y += onStage.y;
 
     const offsetX = position.x - anchorActor.position.x;
     const offsetY = position.y - anchorActor.position.y;
@@ -783,6 +791,13 @@ export const Stage = ({
     const appearance = appearanceId ?? defaultAppearanceId(character.spritesheet);
     const newActor = { position, appearance } as Actor;
     applyAnchorAdjustment(position, character, newActor);
+    const onStage = shiftOntoStage(
+      actorFilledPoints({ ...newActor, characterId }, characters),
+      stageWidth,
+      stageHeight,
+    );
+    position.x += onStage.x;
+    position.y += onStage.y;
 
     const newActorPoints = actorFilledPoints(newActor, characters).map((p) => `${p.x},${p.y}`);
 
@@ -814,11 +829,6 @@ export const Stage = ({
     if (!position) {
       return;
     }
-    // The cursor is over the stage, but rounding the dragged sprite's corner to
-    // a square can still land it a square past the edge, where it would be
-    // created (or moved) out of sight. Keep it on the stage.
-    position.x = Math.max(1, Math.min(stageWidth, position.x));
-    position.y = Math.max(1, Math.min(stageHeight, position.y));
     if ("actorIds" in ids) {
       onDropActorsAtPosition(ids, position, event.altKey ? "stamp-copy" : "move");
     } else if (ids.characterId) {
