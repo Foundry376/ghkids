@@ -17,7 +17,11 @@ import { updateRecordingActions } from "../../../actions/recording-actions";
 import { changeActors } from "../../../actions/stage-actions";
 import { selectToolId } from "../../../actions/ui-actions";
 import { TOOLS } from "../../../constants/constants";
-import { ruleValueFromDragPayload, transformValueForOperation } from "../../../utils/stage-helpers";
+import {
+  ruleValueFromDragPayload,
+  ruleValueTargetExists,
+  transformValueForOperation,
+} from "../../../utils/stage-helpers";
 import { playSound } from "../../../utils/sound-player";
 import { deepClone } from "../../../utils/utils";
 import { TransformEditorModal } from "../../inspector/transform-editor";
@@ -407,7 +411,10 @@ export const RecordingActions = (props: { characters: Characters; recording: Rec
       const target = ruleValueFromDragPayload(payload);
       const { value: constant } = JSON.parse(payload);
 
-      if (target && !("constant" in target)) {
+      // The new action goes last, so its actor has to be in the finished after
+      // picture: a variable of an actor this rule removes would crash the row.
+      const finalStage = getCurrentStageForWorld(recording.afterWorld);
+      if (target && ruleValueTargetExists(target, beforeWorld, finalStage?.actors ?? {})) {
         const newAction = ruleActionForVariable(target, {
           operation: "set",
           value: { constant },

@@ -18,6 +18,7 @@ import {
   defaultRandomCondition,
   randomRangeForRuleValue,
   ruleValueFromDragPayload,
+  ruleValueTargetExists,
 } from "../../../utils/stage-helpers";
 import { makeId } from "../../../utils/utils";
 
@@ -141,7 +142,7 @@ export const RecordingConditions = ({
           const raw = e.dataTransfer.getData("variable");
           const left = ruleValueFromDragPayload(raw);
           setDropping(false);
-          if (!left) return;
+          if (!left || !ruleValueTargetExists(left, beforeWorld, stage.actors)) return;
           const { value } = JSON.parse(raw) as { value?: string };
           const range = randomRangeForRuleValue(left, {
             actors: stage.actors,

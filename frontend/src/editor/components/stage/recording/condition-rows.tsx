@@ -18,7 +18,11 @@ import {
 } from "../../../../types";
 import { pickConditionValueFromKeyboard, selectToolId } from "../../../actions/ui-actions";
 import { TOOLS } from "../../../constants/constants";
-import { randomRangeForRuleValue, ruleValueFromDragPayload } from "../../../utils/stage-helpers";
+import {
+  randomRangeForRuleValue,
+  ruleValueFromDragPayload,
+  ruleValueTargetExists,
+} from "../../../utils/stage-helpers";
 import { inputModeForValue } from "../../../utils/variable-coercion";
 import ConnectedStagePicker from "../../inspector/connected-stage-picker";
 import { AppearanceDropdown, TransformDropdown } from "../../inspector/container-pane-variables";
@@ -251,10 +255,12 @@ export const FreeformConditionValue = ({
 
   const onDropValue = (e: React.DragEvent) => {
     if (e.dataTransfer.types.includes("variable")) {
+      // The drop was meant for this value, so don't let it fall through to
+      // the panel around it, even when it's refused.
+      e.stopPropagation();
       const value = ruleValueFromDragPayload(e.dataTransfer.getData("variable"));
-      if (value) {
+      if (value && ruleValueTargetExists(value, world, actors)) {
         onChange?.(value);
-        e.stopPropagation();
       }
     }
     if (e.dataTransfer.types.includes("sprite")) {

@@ -493,6 +493,20 @@ export function ruleValueFromDragPayload(
   return null;
 }
 
+/**
+ * Is the variable a drag payload names in this picture? A drop can name one
+ * that isn't: an actor the rule removes, or a variable from another game.
+ */
+export function ruleValueTargetExists(
+  target: Exclude<RuleValue, { constant: string }>,
+  world: Pick<WorldMinimal, "globals" | "stageVariables">,
+  actors: Record<string, Actor>,
+) {
+  if ("globalId" in target) return !!world.globals[target.globalId];
+  if ("stageVariableId" in target) return !!world.stageVariables[target.stageVariableId];
+  return !!actors[target.actorId];
+}
+
 /** Why does the value of a variable depend on `comparator`? It's gross, but we
  * want to allow an appearances to be compared-by-identity against an appearance ID,
  * or compared-by-name against a string. They can be renamed, and renaming one shouldn't
