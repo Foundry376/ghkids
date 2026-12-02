@@ -129,6 +129,16 @@ export const Library: React.FC = () => {
   const characterZOrder = useEditorSelector((s) => s.characterZOrder);
   const ui = useEditorSelector((s) => s.ui);
   const recordingActorId = useEditorSelector((s) => s.recording.actorId);
+  // The appearance shown by the selected actor, when it's the selected character.
+  const selectedActorAppearanceId = useEditorSelector((s) => {
+    const { selectedActors, selectedCharacterId } = s.ui;
+    if (!selectedActors) return null;
+    const world = [s.world, s.recording.beforeWorld, s.recording.afterWorld].find(
+      (w) => w.id === selectedActors.worldId,
+    );
+    const actor = world?.stages[selectedActors.stageId]?.actors[selectedActors.actorIds[0]];
+    return actor?.characterId === selectedCharacterId ? actor.appearance : null;
+  });
 
   const [characterDropdownOpen, setCharacterDropdownOpen] = useState(false);
 
@@ -285,14 +295,18 @@ export const Library: React.FC = () => {
     const character = ui.selectedCharacterId ? characters[ui.selectedCharacterId] : null;
     if (!character) return;
 
+    // Start from the appearance the selected actor is showing, so the next frame
+    // of an animation begins as a copy of the frame before it.
     const { spritesheet } = character;
-    const appearance = spritesheet.appearances[defaultAppearanceId(spritesheet)];
+    const appearance =
+      (selectedActorAppearanceId && spritesheet.appearances[selectedActorAppearanceId]) ||
+      spritesheet.appearances[defaultAppearanceId(spritesheet)];
 
     const newAppearanceId = makeId("appearance");
     const newAppearanceData = appearance ? appearance[0] : null;
     dispatch(createCharacterAppearance(character.id, newAppearanceId, newAppearanceData));
     dispatch(paintCharacterAppearance(character.id, newAppearanceId));
-  }, [ui.selectedCharacterId, characters, dispatch]);
+  }, [ui.selectedCharacterId, characters, selectedActorAppearanceId, dispatch]);
 
   const toggleCharacterDropdown = useCallback(() => {
     setCharacterDropdownOpen(!characterDropdownOpen);
