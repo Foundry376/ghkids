@@ -377,6 +377,21 @@ function buildActionsFromStageActions(
         },
       ];
     }
+    case Types.UPSERT_GLOBAL: {
+      // Same for a world variable's value. Other changes (a rename, a random
+      // range) edit the definition, not the game, so they aren't actions.
+      if (!("value" in action.changes)) {
+        return null;
+      }
+      return [
+        {
+          type: "global",
+          global: action.globalId,
+          operation: "set",
+          value: { constant: action.changes.value ?? "" },
+        },
+      ];
+    }
     default:
       return null;
   }

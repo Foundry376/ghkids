@@ -1,0 +1,84 @@
+import { expect } from "chai";
+
+import { EditorState, RecordingState } from "../../types";
+import { upsertGlobal } from "../actions/world-actions";
+import * as Types from "../constants/action-types";
+import { WORLDS } from "../constants/constants";
+import {
+  makeActor,
+  makeCharacter,
+  makeGlobals,
+  makeStage,
+  makeWorld,
+} from "../utils/__tests__/test-fixtures";
+import initialState from "./initial-state";
+import recordingReducer from "./recording-reducer";
+
+// updeep freezes its results under Node but not in the browser, and the
+// recording reducer fills in afterWorld after updeep has built its state.
+(globalThis as unknown as { process: { env: Record<string, string> } }).process.env.UPDEEP_MODE =
+  "dangerously_never_freeze";
+
+const hero = makeActor({ id: "hero", characterId: "hero-char", position: { x: 2, y: 2 } });
+const world = makeWorld({
+  stage: makeStage({ id: "stage-1", actors: { hero } }),
+  globals: makeGlobals({ score: { id: "score", name: "Score", value: "0" } }),
+});
+const entireState = {
+  ...initialState,
+  world,
+  characters: { "hero-char": makeCharacter({ id: "hero-char" }) },
+} as unknown as EditorState;
+
+function startRecording(): RecordingState {
+  return recordingReducer(
+    initialState.recording,
+    { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "hero-char", actor: hero },
+    entireState,
+  );
+}
+
+describe("recordingReducer", () => {
+  describe("editing a world variable in the after picture", () => {
+    it("records a global action with the new value", () => {
+      const next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "score", { value: "5" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([
+        { type: "global", global: "score", operation: "set", value: { constant: "5" } },
+      ]);
+      expect(next.afterWorld.globals.score.value).to.equal("5");
+    });
+
+    it("replaces an earlier action for the same variable", () => {
+      let next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "score", { value: "5" }),
+        entireState,
+      );
+      next = recordingReducer(next, upsertGlobal(WORLDS.AFTER, "score", { value: "6" }), entireState);
+      expect(next.actions).to.have.length(1);
+      expect(next.afterWorld.globals.score.value).to.equal("6");
+    });
+
+    it("doesn't record renaming the variable", () => {
+      const next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "score", { name: "Points" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([]);
+    });
+
+    it("doesn't record edits to the live world", () => {
+      const next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.ROOT, "score", { value: "5" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([]);
+    });
+  });
+});
