@@ -132,7 +132,14 @@ const PaintContainer: React.FC = () => {
     const { spritesheet } = character;
     const existingData = spritesheet.appearances[appearanceId];
     const newAppearanceId = makeId("appearance");
-    reduxDispatch(createCharacterAppearance(characterId, newAppearanceId, existingData ? existingData[0] : null));
+    reduxDispatch(
+      createCharacterAppearance(
+        characterId,
+        newAppearanceId,
+        existingData ? existingData[0] : null,
+        spritesheet.appearanceInfo?.[appearanceId],
+      ),
+    );
     reduxDispatch(paintCharacterAppearance(characterId, newAppearanceId));
   }, [characterId, character, appearanceId, reduxDispatch]);
 

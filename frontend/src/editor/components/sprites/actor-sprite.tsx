@@ -70,6 +70,9 @@ const ActorSprite = (props: {
   skipTransition?: boolean;
   /** Stage size in cells, so variable labels can stay inside the stage. */
   stageSize?: { width: number; height: number };
+  /** Draw the character's Sprite Variables labels. Only the main stage does, so
+   * rule thumbnails and other small previews show just the sprites. */
+  showVariableLabels?: boolean;
 }) => {
   const {
     actor,
@@ -84,6 +87,7 @@ const ActorSprite = (props: {
     onDoubleClick,
     onStartDrag,
     stageSize,
+    showVariableLabels,
   } = props;
 
   const transitionDuration = skipTransition ? 0 : transitionDurationProp;
@@ -180,9 +184,10 @@ const ActorSprite = (props: {
   }
 
   const variableOverlay = info.variableOverlay || { showVariables: false, visibleVariables: {} };
-  const variableLabelCount = Object.keys(character.variables || {}).filter(
-    (key) => variableOverlay.visibleVariables[key],
-  ).length;
+  const variableLabelCount = showVariableLabels
+    ? Object.keys(character.variables || {}).filter((key) => variableOverlay.visibleVariables[key])
+        .length
+    : 0;
 
   const left = (actor.position.x - 1 - info.anchor.x) * STAGE_CELL_SIZE;
   // Y-up world (1-indexed): anchor pixel sits at world row position.y.
@@ -193,11 +198,9 @@ const ActorSprite = (props: {
   const width = info.width * STAGE_CELL_SIZE;
   const height = info.height * STAGE_CELL_SIZE;
 
-  // Keep the variable labels inside the stage: line them up with the sprite's
-  // outer edge in the first and last columns, and draw them over the sprite
-  // when there isn't room for them above it.
-  const atLeftEdge = !!stageSize && left < STAGE_CELL_SIZE;
-  const atRightEdge = !!stageSize && left + width > (stageSize.width - 1) * STAGE_CELL_SIZE;
+  // Keep the variable labels inside the stage: draw them over the sprite when
+  // there isn't room for them above it (VariableOverlay keeps them inside the
+  // stage's left and right edges).
   const roomAbove = stageSize ? stageSize.height * STAGE_CELL_SIZE - (bottom + height) : Infinity;
 
   return (
@@ -272,7 +275,8 @@ const ActorSprite = (props: {
             imageData={{ width, height }}
             stageContext={true}
             stagePlacement={{
-              align: atLeftEdge === atRightEdge ? "center" : atLeftEdge ? "left" : "right",
+              spriteLeft: left,
+              stageWidth: stageSize ? stageSize.width * STAGE_CELL_SIZE : width,
               inside: roomAbove < variableLabelCount * STAGE_VARIABLE_LABEL_HEIGHT,
             }}
           />

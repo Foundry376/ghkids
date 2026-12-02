@@ -222,8 +222,16 @@ export const Library: React.FC = () => {
       if (!character) return;
 
       const newAppearanceId = makeId("appearance");
-      const newAppearanceData = character.spritesheet.appearances[ui.stampToolItem.appearanceId][0];
-      dispatch(createCharacterAppearance(character.id, newAppearanceId, newAppearanceData));
+      const sourceAppearanceId = ui.stampToolItem.appearanceId;
+      const newAppearanceData = character.spritesheet.appearances[sourceAppearanceId][0];
+      dispatch(
+        createCharacterAppearance(
+          character.id,
+          newAppearanceId,
+          newAppearanceData,
+          character.spritesheet.appearanceInfo?.[sourceAppearanceId],
+        ),
+      );
       if (!event.shiftKey) {
         dispatch(selectToolId(TOOLS.POINTER));
       }
@@ -308,13 +316,22 @@ export const Library: React.FC = () => {
     // Start from the appearance the selected actor is showing, so the next frame
     // of an animation begins as a copy of the frame before it.
     const { spritesheet } = character;
-    const appearance =
-      (selectedActorAppearanceId && spritesheet.appearances[selectedActorAppearanceId]) ||
-      spritesheet.appearances[defaultAppearanceId(spritesheet)];
+    const sourceAppearanceId =
+      selectedActorAppearanceId && spritesheet.appearances[selectedActorAppearanceId]
+        ? selectedActorAppearanceId
+        : defaultAppearanceId(spritesheet);
+    const appearance = spritesheet.appearances[sourceAppearanceId];
 
     const newAppearanceId = makeId("appearance");
     const newAppearanceData = appearance ? appearance[0] : null;
-    dispatch(createCharacterAppearance(character.id, newAppearanceId, newAppearanceData));
+    dispatch(
+      createCharacterAppearance(
+        character.id,
+        newAppearanceId,
+        newAppearanceData,
+        spritesheet.appearanceInfo?.[sourceAppearanceId],
+      ),
+    );
     dispatch(paintCharacterAppearance(character.id, newAppearanceId));
   }, [ui.selectedCharacterId, characters, selectedActorAppearanceId, dispatch]);
 
