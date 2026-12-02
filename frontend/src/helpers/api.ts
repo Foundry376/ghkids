@@ -32,6 +32,28 @@ function redirectToSignIn(): Promise<never> {
   return new Promise(() => {});
 }
 
+/**
+ * The response's JSON, or null when it has none. A body can be empty (a 204,
+ * or a response cut short on its way back) and an error page from something
+ * in front of the API isn't JSON. Calling resp.json() on those reports
+ * "Unexpected end of JSON input" instead of what happened - for a save that
+ * went through, an alert saying it didn't.
+ */
+async function readResponseJSON(resp: Response): Promise<any> {
+  const text = await resp.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (resp.ok) {
+      throw error;
+    }
+    return null;
+  }
+}
+
 export async function makeRequest<T>(
   path: string,
   {
@@ -76,7 +98,7 @@ export async function makeRequest<T>(
       headers: Object.assign({ "Content-Type": "application/json" }, headers),
     });
 
-    const responseJSON = await resp.json();
+    const responseJSON = await readResponseJSON(resp);
 
     // A caller that sets Authorization itself is signing in, where a rejected
     // password is an ordinary mistake rather than an expired session.
@@ -85,11 +107,12 @@ export async function makeRequest<T>(
       return redirectToSignIn();
     }
 
-    if (responseJSON.error || resp.status !== 200) {
+    if (responseJSON?.error || !resp.ok) {
       // statusCode lets callers tell "not found" from other failures.
-      throw Object.assign(new Error(responseJSON.message ?? resp.statusText), {
-        statusCode: resp.status,
-      });
+      throw Object.assign(
+        new Error(responseJSON?.message || resp.statusText || `Request failed (${resp.status})`),
+        { statusCode: resp.status },
+      );
     }
 
     dispatch({ type: types.NETWORK_ACTIVITY, error: null, delta: -1 });

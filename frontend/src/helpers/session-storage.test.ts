@@ -97,7 +97,7 @@ describe("upgradeLegacySession", () => {
   });
 
   it("trades the saved password for a session", async () => {
-    respond = async () => ({ status: 200, json: async () => me });
+    respond = async () => new Response(JSON.stringify(me), { status: 200 });
     await run();
 
     expect(requests[0].url).to.equal("http://localhost:8080/sessions");
@@ -118,7 +118,7 @@ describe("upgradeLegacySession", () => {
   });
 
   it("signs out when the saved password no longer works", async () => {
-    respond = async () => ({ status: 403, json: async () => ({ message: "Nope." }) });
+    respond = async () => new Response(JSON.stringify({ message: "Nope." }), { status: 403 });
     await run();
 
     expect(dispatched).to.deep.equal([{ type: SET_ME, me: null }]);

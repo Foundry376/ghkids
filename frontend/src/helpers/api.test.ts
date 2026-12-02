@@ -10,6 +10,7 @@ describe("makeRequest", () => {
   let alerts: string[];
   let dispatched: any[];
   let status: number;
+  let body: string;
   let fetched: { url: string; init: RequestInit }[];
 
   const stillPending = (promise: Promise<unknown>) =>
@@ -32,7 +33,12 @@ describe("makeRequest", () => {
     };
     globalThis.fetch = (async (url: string, init: RequestInit) => {
       fetched.push({ url, init });
-      return { status, statusText: "", json: async () => ({ message: "Nope." }) } as Response;
+      return {
+        status,
+        ok: status >= 200 && status < 300,
+        statusText: "",
+        text: async () => body,
+      } as Response;
     }) as any;
     ({ makeRequest, isSignInRequired } = await import("./api"));
   });
@@ -46,6 +52,7 @@ describe("makeRequest", () => {
     alerts = [];
     dispatched = [];
     fetched = [];
+    body = JSON.stringify({ message: "Nope." });
   });
 
   it("sends the session cookie to the local API, and never a password", async () => {
@@ -55,6 +62,24 @@ describe("makeRequest", () => {
     expect(fetched[0].url).to.equal("http://localhost:8080/worlds");
     expect(fetched[0].init.credentials).to.equal("include");
     expect(fetched[0].init.headers).to.deep.equal({ "Content-Type": "application/json" });
+  });
+
+  it("resolves with null for a successful response with no body", async () => {
+    for (status of [200, 204]) {
+      body = "";
+      expect(await makeRequest("/worlds/5", { method: "PUT", json: {} })).to.equal(null);
+    }
+  });
+
+  it("reports the status of a failure whose body isn't JSON", async () => {
+    for (body of ["", "<html>Bad Gateway</html>"]) {
+      status = 502;
+      const error: any = await makeRequest("/worlds/5", { method: "PUT", json: {} }).catch(
+        (e) => e,
+      );
+      expect(error.message).to.equal("Request failed (502)");
+      expect(error.statusCode).to.equal(502);
+    }
   });
 
   // The redirect test comes last: once it runs, the module stays "signed out".
