@@ -6,7 +6,6 @@ import { ThunkDispatch } from "redux-thunk";
 import { EditorState, World } from "../../../types";
 import { Actions } from "../../actions";
 import {
-  advanceGameState,
   advancePlaybackGameState,
   rewindAllGameState,
   stepBackGameState,
@@ -145,7 +144,9 @@ const StageControls: React.FC<StageControlsProps> = ({
         {!readonly && (
           <Button
             className="transport-btn transport-yellow"
-            {...forgivingPress(() => dispatch(advanceGameState(world.id)), { fireOn: "press" })}
+            {...forgivingPress(() => dispatch(advancePlaybackGameState(world.id)), {
+              fireOn: "press",
+            })}
           >
             <svg width="18" height="18" viewBox="0 0 14 14" fill="currentColor">
               <polygon points="2,1 2,13 12,7" />

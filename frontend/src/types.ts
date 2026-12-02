@@ -396,7 +396,6 @@ export type Globals = {
 };
 
 export type HistorySnapshot = {
-  input: FrameInput;
   globals: Globals;
   evaluatedRuleDetails: EvaluatedRuleDetailsMap;
   stages: { [stageId: string]: Pick<Stage, "actors" | "variableValues"> };
@@ -415,6 +414,11 @@ export type WorldMinimal = {
   evaluatedTickFrames?: Frame[];
   /** URLs of the sounds played by rules during the last tick. */
   evaluatedSounds?: string[];
+  /**
+   * Only on a rule's before/after picture: the level the rule is laid out on.
+   * Shown instead of Current Level, which the rule may change.
+   */
+  previewStageId?: string;
 };
 
 export type World = WorldMinimal & {
@@ -490,7 +494,10 @@ export type Game = {
   };
   thumbnail: string;
   createdAt: string;
+  /** When the game was last saved. Drafts don't change it. */
   updatedAt: string;
+  /** When the editor last wrote a draft, if there is one. */
+  unsavedDataUpdatedAt?: string | null;
   published: boolean;
   /** When the version players get was published. */
   publishedAt?: string | null;

@@ -1,12 +1,16 @@
 /* eslint no-param-reassign: 0 */
 import u from "updeep";
 
+import initialStateStage from "./initial-state-stage";
 import stageCollectionReducer from "./stage-collection-reducer";
 
 import { EditorState, World, WorldMinimal } from "../../types";
 import { Actions } from "../actions";
 import * as Types from "../constants/action-types";
-import { isBuiltinStageVariableId } from "../utils/builtin-stage-variables";
+import {
+  BUILTIN_STAGE_VARIABLE_IDS,
+  isBuiltinStageVariableId,
+} from "../utils/builtin-stage-variables";
 import { getCurrentStageForWorld } from "../utils/selectors";
 import WorldOperator, { rewindWorldToStart } from "../utils/world-operator";
 
@@ -110,14 +114,20 @@ export default function worldReducer(
       // stage. Make the new stage inherit the currently-selected stage's
       // variableValues so Level 2 starts "like Level 1". The source stage is
       // guaranteed to have every defined variable populated (invariant), so
-      // a straight copy upholds the invariant for the new stage too.
+      // a straight copy upholds the invariant for the new stage too. Wrapping
+      // is the exception: like a new game's first level, a new level starts
+      // without it.
       const sourceStage = getCurrentStageForWorld(state);
       if (!sourceStage) return state;
       return u(
         {
           stages: {
             [action.stageId]: {
-              variableValues: u.constant({ ...sourceStage.variableValues }),
+              variableValues: u.constant({
+                ...sourceStage.variableValues,
+                [BUILTIN_STAGE_VARIABLE_IDS.wrapX]: initialStateStage.variableValues.wrapX,
+                [BUILTIN_STAGE_VARIABLE_IDS.wrapY]: initialStateStage.variableValues.wrapY,
+              }),
             },
           },
         },
@@ -125,14 +135,28 @@ export default function worldReducer(
       );
     }
     case Types.INPUT_FOR_GAME_STATE: {
+      // New keys and clicks are added to the ones still waiting for the next
+      // tick, never swapped for them: a key tapped and let go just before
+      // another is pressed still gets its tick. Only tick() takes input away.
       const inputUpdates: { keys?: unknown; clicks?: unknown } = {};
       if (action.keys !== undefined) {
-        inputUpdates.keys = u.constant(action.keys);
+        inputUpdates.keys = action.keys;
       }
       if (action.clicks !== undefined) {
         inputUpdates.clicks = action.clicks;
       }
       return u({ input: inputUpdates }, state);
+    }
+    case Types.UPDATE_PLAYBACK_STATE: {
+      // Keys pressed while the game was stopped were for editing it (Delete,
+      // arrows, letters), not for playing, so the game starts with no input.
+      // The first tick puts back any key that's still held down.
+      const starting = action.values.running && !entireState.ui.playback.running;
+      const { keys, clicks } = state.input;
+      if (starting && (Object.keys(keys).length > 0 || Object.keys(clicks).length > 0)) {
+        return u({ input: u.constant({ keys: {}, clicks: {} }) }, state);
+      }
+      return state;
     }
     case Types.ADVANCE_GAME_STATE: {
       const { characters, characterZOrder } = entireState;

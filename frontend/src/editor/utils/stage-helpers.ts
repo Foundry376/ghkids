@@ -91,6 +91,33 @@ export function stageSquareForPixelOffset(
   return { x: colFromLeft + 1, y: stageHeight - rowFromTop };
 }
 
+/**
+ * Where a library tile's sprite was grabbed, in the sprite's own unzoomed
+ * pixels (one square is STAGE_CELL_SIZE). The tile shrinks the sprite to fit
+ * its image box (object-fit: contain), so `grab` - measured from the image
+ * box's top-left - is mapped into the drawn sprite and scaled back up. A grab
+ * outside the drawn sprite (the tile's padding or name) counts as a grab in the
+ * middle of the nearest square, so the drop lands on the square under the cursor.
+ */
+export function spriteDragOffsetForTileGrab(
+  grab: { x: number; y: number },
+  box: { width: number; height: number },
+  sprite: { width: number; height: number },
+): { dragLeft: number; dragTop: number } {
+  const spriteW = sprite.width * STAGE_CELL_SIZE;
+  const spriteH = sprite.height * STAGE_CELL_SIZE;
+  const k = Math.min(box.width / spriteW, box.height / spriteH);
+  const toSprite = (v: number, boxSize: number, size: number) => {
+    const p = (v - (boxSize - size * k) / 2) / k;
+    const half = STAGE_CELL_SIZE / 2;
+    return p < 0 || p > size ? Math.min(Math.max(p, half), size - half) : p;
+  };
+  return {
+    dragLeft: toSprite(grab.x, box.width, spriteW),
+    dragTop: toSprite(grab.y, box.height, spriteH),
+  };
+}
+
 export function stagePositionsBetween(from: Position, to: Position): Position[] {
   const positions: Position[] = [];
   let x = from.x;
@@ -206,6 +233,38 @@ export function actorFilledPoints(actor: Actor, characters: Characters) {
     }
   }
   return results;
+}
+
+/**
+ * Move a dropped actor's `position` back onto the stage if the squares it
+ * fills are entirely past an edge. Rounding the dragged sprite to a square can
+ * land it a square past the edge even though the cursor is over the stage,
+ * where it would be out of sight. An actor that is still partly on the stage
+ * on an axis is left alone on that axis, so big sprites can hang off the edge
+ * on purpose. Like applyAnchorAdjustment, this changes `position` in place;
+ * call it after applyAnchorAdjustment.
+ */
+export function moveOntoStage(
+  position: Position,
+  actor: Pick<Actor, "characterId" | "appearance" | "transform">,
+  characters: Characters,
+  stageWidth: number,
+  stageHeight: number,
+) {
+  const points = actorFilledPoints({ ...actor, position } as Actor, characters);
+  const shift = (values: number[], max: number) => {
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    return hi < 1 ? 1 - hi : lo > max ? max - lo : 0;
+  };
+  position.x += shift(
+    points.map((p) => p.x),
+    stageWidth,
+  );
+  position.y += shift(
+    points.map((p) => p.y),
+    stageHeight,
+  );
 }
 
 export function pointIsOutside({ x, y }: Position, { xmin, xmax, ymin, ymax }: RuleExtent) {
@@ -434,6 +493,20 @@ export function ruleValueFromDragPayload(
   return null;
 }
 
+/**
+ * Is the variable a drag payload names in this picture? A drop can name one
+ * that isn't: an actor the rule removes, or a variable from another game.
+ */
+export function ruleValueTargetExists(
+  target: Exclude<RuleValue, { constant: string }>,
+  world: Pick<WorldMinimal, "globals" | "stageVariables">,
+  actors: Record<string, Actor>,
+) {
+  if ("globalId" in target) return !!world.globals[target.globalId];
+  if ("stageVariableId" in target) return !!world.stageVariables[target.stageVariableId];
+  return !!actors[target.actorId];
+}
+
 /** Why does the value of a variable depend on `comparator`? It's gross, but we
  * want to allow an appearances to be compared-by-identity against an appearance ID,
  * or compared-by-name against a string. They can be renamed, and renaming one shouldn't
@@ -520,6 +593,29 @@ export function applyTransformOperation(
   }
 
   throw new Error(`applyTransformOperation unknown operation ${operation}`);
+}
+
+/**
+ * The value that keeps a Turn action doing the same thing when it switches between
+ * "to" (set) and "by" (add), for an actor that faces `existing` before it runs.
+ */
+export function transformValueForOperation(
+  existing: ActorTransform | undefined,
+  value: string,
+  operation: "set" | "add",
+): string {
+  const from = existing && isActorTransform(existing) ? existing : "0";
+  if (!isActorTransform(value)) {
+    return value;
+  }
+  const table = RELATIVE_TRANSFORMS[from];
+  if (operation === "add") {
+    // "to value" becomes "by" the turn that takes the actor from `from` to value.
+    const turns = Object.keys(table) as ActorTransform[];
+    return turns.find((turn) => table[turn] === value) ?? value;
+  }
+  // "by value" becomes "to" wherever that turn leaves the actor.
+  return table[value];
 }
 
 export function applyVariableOperation(existing: string, operation: MathOperation, value: string) {
@@ -855,4 +951,34 @@ export function comparatorMatches(
     default:
       isNever(comparator);
   }
+}
+
+/**
+ * "is" and "is not" compare an appearance by its ID, while "contains", "starts with"
+ * and "ends with" compare its name (see getVariableValue). When the comparator of an
+ * appearance condition switches between the two, this converts the constant it
+ * compares against so the condition keeps meaning the same appearance.
+ */
+export function appearanceConstantForComparator(
+  appearanceNames: { [appearanceId: string]: string },
+  constant: string,
+  from: VariableComparator,
+  to: VariableComparator,
+) {
+  const comparesId = (c: VariableComparator) => c === "=" || c === "!=";
+  if (comparesId(from) === comparesId(to)) {
+    return constant;
+  }
+  if (comparesId(to)) {
+    // Prefer the appearance with exactly this name, then the first one the old
+    // text condition matched, so "starts with Burning" becomes "is Burning".
+    const ids = Object.keys(appearanceNames);
+    return (
+      ids.find((id) => appearanceNames[id] === constant) ??
+      ids.find((id) => comparatorMatches(from, appearanceNames[id], constant)) ??
+      ids[0] ??
+      constant
+    );
+  }
+  return appearanceNames[constant] ?? constant;
 }
