@@ -296,5 +296,30 @@ describe("world-operator integration", () => {
       expect(result.stages["stage-1"].actors.a.position).to.deep.equal({ x: 1, y: 4 });
       expect(result.stages["stage-1"].actors.b.position).to.deep.equal({ x: 1, y: 4 });
     });
+
+    it("matches the other rule actor to the other stacked actor, not to itself again", () => {
+      // The rule shows two rocks on the square, with the main one listed last.
+      const fallFromPile = makeRule({
+        id: "fall-from-pile",
+        mainActorId: "main",
+        actors: {
+          other: makeActor({ id: "other", characterId: "rock" }),
+          main: makeActor({ id: "main", characterId: "rock" }),
+        },
+        extent: makeExtent({ ymin: -1, ignored: { "0,-1": true } }),
+        actions: [{ type: "move", actorId: "main", offset: { x: 0, y: -1 } }],
+      });
+      const pileCharacters = {
+        rock: makeCharacter({
+          id: "rock",
+          rules: [makeEventGroup({ id: "idle", event: "idle", rules: [fallFromPile] })],
+        }),
+      };
+      // a goes first and falls off the pile; b is then alone, which the rule
+      // doesn't show, so it stays.
+      const result = runSimulation(world, pileCharacters, 1);
+      expect(result.stages["stage-1"].actors.a.position).to.deep.equal({ x: 1, y: 4 });
+      expect(result.stages["stage-1"].actors.b.position).to.deep.equal({ x: 1, y: 5 });
+    });
   });
 });
