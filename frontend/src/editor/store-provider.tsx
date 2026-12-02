@@ -6,6 +6,7 @@ import u from "updeep";
 import { EditorState, Game } from "../types";
 import { default as initialData, default as InitialState } from "./reducers/initial-state";
 import configureStore from "./store/configureStore";
+import { hasSavedContentChanged } from "./utils/saved-content";
 import { getCurrentStage, withSavedStageSelected } from "./utils/selectors";
 import { getStageScreenshot } from "./utils/stage-helpers";
 
@@ -83,10 +84,24 @@ export default class StoreProvider extends React.Component<
     // The globals merge above resets Current Level, so put back the level the
     // game was saved on: the editor reopens where the author left off.
     const savedStageId = baseState.world?.globals?.selectedStageId?.value;
-    const store = (window.editorStore = configureStore(
-      withSavedStageSelected(fullState, savedStageId),
-    ));
-    store.subscribe(this.props.onWorldChanged);
+    const openedState = withSavedStageSelected(fullState, savedStageId);
+
+    // A game saved while it was playing would start playing again as soon as
+    // it opened, and every tick would mark it unsaved.
+    const initialState = openedState.ui?.playback?.running
+      ? (u({ ui: { playback: { running: false } } }, openedState) as EditorState)
+      : openedState;
+
+    const store = (window.editorStore = configureStore(initialState));
+    let lastState = store.getState();
+    store.subscribe(() => {
+      const nextState = store.getState();
+      const changed = hasSavedContentChanged(lastState, nextState);
+      lastState = nextState;
+      if (changed) {
+        this.props.onWorldChanged();
+      }
+    });
 
     return {
       editorStore: store,
