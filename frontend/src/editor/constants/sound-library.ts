@@ -1,8 +1,13 @@
-// CC0 sounds from Kenney (https://kenney.nl/assets), served from frontend/public/sound-library.
-// Saved rules store these URLs, so files must not be renamed or removed.
+// CC0 sounds from Kenney (https://kenney.nl/assets) and the Versilian Community Sample
+// Library (https://github.com/sgossner/VCSL), served from frontend/public/sound-library
+// (see the License*.txt files there). Saved rules store these URLs, so files must not be
+// renamed or removed.
 export type LibrarySound = { label: string; url: string; tags: string[]; featured: boolean };
 
-export const SOUND_LIBRARY_ATTRIBUTION = { label: "Kenney", url: "https://kenney.nl/assets" };
+export const SOUND_LIBRARY_ATTRIBUTIONS = [
+  { label: "Kenney", url: "https://kenney.nl/assets" },
+  { label: "Versilian Studios", url: "https://github.com/sgossner/VCSL" },
+];
 
 export const SOUND_LIBRARY: LibrarySound[] = [
   { label: "Coin", url: "/sound-library/coin.mp3", tags: ["pickup", "retro"], featured: true },
@@ -47,4 +52,112 @@ export const SOUND_LIBRARY: LibrarySound[] = [
   { label: "Question", url: "/sound-library/question.mp3", tags: ["ui"], featured: false },
   { label: "Chime", url: "/sound-library/chime.mp3", tags: ["ui"], featured: false },
   { label: "Bong", url: "/sound-library/bong.mp3", tags: ["ui"], featured: false },
+  {
+    label: "Explosion",
+    url: "/sound-library/explosion.mp3",
+    tags: ["explosion", "space"],
+    featured: true,
+  },
+  {
+    label: "Explosion 2",
+    url: "/sound-library/explosion-2.mp3",
+    tags: ["explosion", "space"],
+    featured: false,
+  },
+  { label: "Crash", url: "/sound-library/crash.mp3", tags: ["hit"], featured: false },
+  { label: "Metal Crash", url: "/sound-library/metal-crash.mp3", tags: ["hit"], featured: false },
+  { label: "Thud", url: "/sound-library/thud.mp3", tags: ["hit"], featured: false },
+  {
+    label: "Space Door Open",
+    url: "/sound-library/door-open.mp3",
+    tags: ["space"],
+    featured: false,
+  },
+  {
+    label: "Space Door Close",
+    url: "/sound-library/door-close.mp3",
+    tags: ["space"],
+    featured: false,
+  },
+  {
+    label: "Kick Drum",
+    url: "/sound-library/kick.mp3",
+    tags: ["drums", "instrument"],
+    featured: true,
+  },
+  {
+    label: "Snare Drum",
+    url: "/sound-library/snare.mp3",
+    tags: ["drums", "instrument"],
+    featured: true,
+  },
+  {
+    label: "Hi-Hat",
+    url: "/sound-library/hi-hat.mp3",
+    tags: ["drums", "instrument"],
+    featured: false,
+  },
+  { label: "Clap", url: "/sound-library/clap.mp3", tags: ["drums", "instrument"], featured: false },
+  {
+    label: "Crash Cymbal",
+    url: "/sound-library/crash-cymbal.mp3",
+    tags: ["drums", "instrument"],
+    featured: false,
+  },
+  {
+    label: "Tom Drum",
+    url: "/sound-library/tom.mp3",
+    tags: ["drums", "instrument"],
+    featured: false,
+  },
+  {
+    label: "Cowbell",
+    url: "/sound-library/cowbell.mp3",
+    tags: ["drums", "instrument"],
+    featured: false,
+  },
+  {
+    label: "Tambourine",
+    url: "/sound-library/tambourine.mp3",
+    tags: ["drums", "instrument"],
+    featured: false,
+  },
+  {
+    label: "Woodblock",
+    url: "/sound-library/woodblock.mp3",
+    tags: ["drums", "instrument"],
+    featured: false,
+  },
+  { label: "Piano C", url: "/sound-library/piano-c.mp3", tags: ["instrument"], featured: true },
+  { label: "Piano G", url: "/sound-library/piano-g.mp3", tags: ["instrument"], featured: false },
+  {
+    label: "Piano High C",
+    url: "/sound-library/piano-high-c.mp3",
+    tags: ["instrument"],
+    featured: false,
+  },
+  {
+    label: "Xylophone C",
+    url: "/sound-library/xylophone-c.mp3",
+    tags: ["instrument"],
+    featured: false,
+  },
+  {
+    label: "Xylophone G",
+    url: "/sound-library/xylophone-g.mp3",
+    tags: ["instrument"],
+    featured: false,
+  },
+  {
+    label: "Xylophone High C",
+    url: "/sound-library/xylophone-high-c.mp3",
+    tags: ["instrument"],
+    featured: false,
+  },
+  {
+    label: "Glockenspiel",
+    url: "/sound-library/glockenspiel.mp3",
+    tags: ["instrument"],
+    featured: false,
+  },
 ];

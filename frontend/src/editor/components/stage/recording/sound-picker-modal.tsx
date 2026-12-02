@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from "reactstrap";
 import { EditorContext } from "../../../../components/editor-context";
 import { API_ROOT } from "../../../../helpers/api";
-import { SOUND_LIBRARY, SOUND_LIBRARY_ATTRIBUTION } from "../../../constants/sound-library";
+import { SOUND_LIBRARY, SOUND_LIBRARY_ATTRIBUTIONS } from "../../../constants/sound-library";
 import { playSound } from "../../../utils/sound-player";
 
 export type PickedSound = { url: string; name: string };
@@ -233,9 +233,14 @@ export const SoundPickerModal = ({
 
         <div style={{ marginTop: 10, fontSize: 11, color: "#888" }}>
           Sounds from{" "}
-          <a href={SOUND_LIBRARY_ATTRIBUTION.url} target="_blank" rel="noreferrer">
-            {SOUND_LIBRARY_ATTRIBUTION.label}
-          </a>
+          {SOUND_LIBRARY_ATTRIBUTIONS.map((a, idx) => (
+            <span key={a.url}>
+              {idx > 0 && " and "}
+              <a href={a.url} target="_blank" rel="noreferrer">
+                {a.label}
+              </a>
+            </span>
+          ))}
           .
         </div>
 
