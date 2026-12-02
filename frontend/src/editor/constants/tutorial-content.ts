@@ -69,7 +69,7 @@ export const forkTutorialContent: TutorialStepContent[] = [
   },
   {
     pose: ["standing-pointing", "standing-talking"],
-    text: `These buttons start and stop the game. When you play normal games you can't pause and rewind, but Codako let's you write our own games! Rewinding makes it easier to see what's happening when the game doesn't work the way you expect it to.`,
+    text: `These buttons start and stop the game. When you play normal games you can't pause and rewind, but Codako let's you write your own games! Rewinding makes it easier to see what's happening when the game doesn't work the way you expect it to.`,
     annotation: {
       selectors: ["[data-tutorial-id=controls]"],
       style: "outline",

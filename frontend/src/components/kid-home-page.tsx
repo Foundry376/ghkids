@@ -82,7 +82,7 @@ const KidHomePage: React.FC = () => {
     <div className="kid-home">
       <div className="kid-home__masthead">
         <h1 className="app-wordmark kid-home__wordmark">Codako</h1>
-        <p className="kid-home__prompt">Pick a square to get started.</p>
+        <p className="kid-home__prompt">Create your own games! Pick a square to get started.</p>
       </div>
 
       <nav className="kid-home__menu" aria-label="What to do">
