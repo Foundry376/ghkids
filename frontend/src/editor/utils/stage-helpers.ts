@@ -389,17 +389,32 @@ export type RuleValueContext = {
   stageVariables?: Record<string, StageVariable>;
 };
 
+/**
+ * `stageActorForId` maps the rule's actor IDs to the stage actors they matched.
+ * Actor references read differently depending on `use`:
+ * - "condition": values are compared against the rule's own actor IDs, so an
+ *   actor-valued global (eg: Clicked Actor) resolves to the rule actor ID of the
+ *   stage actor it names.
+ * - "action": values are stored in the world, so they resolve to real stage
+ *   actor IDs, including a constant that names one of the rule's actors.
+ */
 export function resolveRuleValue(
   val: RuleValue,
   comparator: VariableComparator, // some values behave differently depending on the comparator
   stageActorForId: Stage["actors"],
   ctx: RuleValueContext,
+  use: "condition" | "action" = "action",
 ): string | null {
   if (!val) {
     console.warn(`A rule value is missing?`);
     return "";
   }
   if ("constant" in val) {
+    if (use === "action" && val.constant in stageActorForId) {
+      // eg: "Put <this actor> into Camera Follow" should store the stage actor
+      // the rule matched, not the ID of the actor the rule was recorded on.
+      return stageActorForId[val.constant].id;
+    }
     return val.constant;
   }
   if ("actorId" in val) {
@@ -420,7 +435,7 @@ export function resolveRuleValue(
 
     // If the rule says "global X must be actor Y", "Y" is an ID within the rule.
     // We need to map it to that actor on the stage for it to ever evaluate to true.
-    if (value && value.startsWith("actor:")) {
+    if (use === "condition" && value && value.startsWith("actor:")) {
       const ruleActorId = Object.keys(stageActorForId).find(
         (id) => stageActorForId[id].id === value,
       );

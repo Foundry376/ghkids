@@ -1,5 +1,13 @@
 import { expect } from "chai";
-import { Actor, ActorTransform, Character, Characters, Globals, RuleExtent } from "../../types";
+import {
+  Actor,
+  ActorTransform,
+  Character,
+  Characters,
+  Globals,
+  RuleExtent,
+  RuleValue,
+} from "../../types";
 import {
   actorFilledPoints,
   actorFillsPoint,
@@ -757,22 +765,36 @@ describe("stage-helpers", () => {
           characters,
         });
 
-        it("maps a matched stage actor to its rule actor id", () => {
-          expect(
-            resolveRuleValue({ globalId: "click" }, "=", matched, clicked("actor:b")),
-          ).to.equal("actor:a");
+        const resolve = (val: RuleValue, clickedId: string, use: "condition" | "action") =>
+          resolveRuleValue(val, "=", matched, clicked(clickedId), use);
+
+        describe("in conditions", () => {
+          it("maps a matched stage actor to its rule actor id", () => {
+            expect(resolve({ globalId: "click" }, "actor:b", "condition")).to.equal("actor:a");
+          });
+
+          it("does not let an unmatched stage actor pass as the rule actor with the same id", () => {
+            expect(resolve({ globalId: "click" }, "actor:a", "condition")).to.equal(null);
+          });
+
+          it("keeps the stage id of an actor that isn't in the rule", () => {
+            expect(resolve({ globalId: "click" }, "actor:c", "condition")).to.equal("actor:c");
+          });
         });
 
-        it("does not let an unmatched stage actor pass as the rule actor with the same id", () => {
-          expect(
-            resolveRuleValue({ globalId: "click" }, "=", matched, clicked("actor:a")),
-          ).to.equal(null);
-        });
+        describe("in actions", () => {
+          it("uses the clicked actor's stage id, even when it matches a rule actor id", () => {
+            expect(resolve({ globalId: "click" }, "actor:a", "action")).to.equal("actor:a");
+            expect(resolve({ globalId: "click" }, "actor:b", "action")).to.equal("actor:b");
+          });
 
-        it("keeps the stage id of an actor that isn't in the rule", () => {
-          expect(
-            resolveRuleValue({ globalId: "click" }, "=", matched, clicked("actor:c")),
-          ).to.equal("actor:c");
+          it("maps a constant naming a rule actor to the stage actor it matched", () => {
+            expect(resolve({ constant: "actor:a" }, "", "action")).to.equal("actor:b");
+          });
+
+          it("leaves other constants alone", () => {
+            expect(resolve({ constant: "actor:c" }, "", "action")).to.equal("actor:c");
+          });
         });
       });
 
