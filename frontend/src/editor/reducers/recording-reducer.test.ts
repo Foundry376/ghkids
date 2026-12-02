@@ -1,6 +1,6 @@
 import { expect } from "chai";
 
-import { EditorState, RecordingState } from "../../types";
+import { EditorState, RecordingState, RuleCondition, WorldMinimal } from "../../types";
 import { upsertGlobal } from "../actions/world-actions";
 import * as Types from "../constants/action-types";
 import { WORLDS } from "../constants/constants";
@@ -13,7 +13,7 @@ import {
 } from "../utils/__tests__/test-fixtures";
 import { getCurrentStageForWorld } from "../utils/selectors";
 import initialState from "./initial-state";
-import recordingReducer from "./recording-reducer";
+import recordingReducer, { beforeWorldShowingCondition } from "./recording-reducer";
 
 // updeep freezes its results under Node but not in the browser, and the
 // recording reducer fills in afterWorld after updeep has built its state.
@@ -112,5 +112,56 @@ describe("recordingReducer", () => {
       );
       expect(next.actions).to.deep.equal([]);
     });
+  });
+});
+
+const beforeWorld: WorldMinimal = makeWorld({
+  stage: makeStage({
+    id: "stage",
+    actors: { b: makeActor({ id: "b", characterId: "brick", appearance: "idle" }) },
+  }),
+});
+
+function appearanceCondition(overrides: Partial<RuleCondition> = {}): RuleCondition {
+  return {
+    key: "main-actor-appearance",
+    enabled: true,
+    left: { actorId: "b", variableId: "appearance" },
+    comparator: "=",
+    right: { constant: "cracked" },
+    ...overrides,
+  };
+}
+
+const appearanceIn = (world: WorldMinimal) => getCurrentStageForWorld(world)!.actors.b!.appearance;
+
+describe("beforeWorldShowingCondition", () => {
+  it("draws the actor with the appearance an 'appearance is' condition asks for", () => {
+    const next = beforeWorldShowingCondition(beforeWorld, appearanceCondition());
+    expect(appearanceIn(next)).to.equal("cracked");
+    expect(appearanceIn(beforeWorld)).to.equal("idle");
+  });
+
+  it("leaves the picture alone for an 'is not' condition", () => {
+    const next = beforeWorldShowingCondition(
+      beforeWorld,
+      appearanceCondition({ comparator: "!=" }),
+    );
+    expect(next).to.equal(beforeWorld);
+  });
+
+  it("leaves the picture alone for other variables and for actors not in the picture", () => {
+    expect(
+      beforeWorldShowingCondition(
+        beforeWorld,
+        appearanceCondition({ left: { actorId: "b", variableId: "var:hits" } }),
+      ),
+    ).to.equal(beforeWorld);
+    expect(
+      beforeWorldShowingCondition(
+        beforeWorld,
+        appearanceCondition({ left: { actorId: "gone", variableId: "appearance" } }),
+      ),
+    ).to.equal(beforeWorld);
   });
 });

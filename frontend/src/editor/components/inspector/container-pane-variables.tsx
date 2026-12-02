@@ -25,21 +25,61 @@ import { TransformEditorModal } from "./transform-editor";
 import { TransformImages, TransformLabels } from "./transform-images";
 import { VariableGridItem } from "./variable-grid-item";
 
-const ReadonlyGridItem = ({ name, value }: { name: string; value: string | number | undefined }) => (
-  <div className="variable-box variable-readonly">
-    <div className="name">{name}</div>
+/**
+ * The before picture can't be edited, but its values can still be dragged into
+ * the rule's conditions: conditions describe the before picture.
+ */
+const onDragReadonlyValue = (
+  event: React.DragEvent,
+  actorId: string,
+  variableId: string,
+  value: string | undefined,
+) => {
+  // Only allow dragging if we have a single consistent value
+  if (value === undefined) {
+    event.preventDefault();
+    return;
+  }
+  event.dataTransfer.dropEffect = "copy";
+  event.dataTransfer.effectAllowed = "copy";
+  event.dataTransfer.setData("variable", JSON.stringify({ actorId, variableId, value }));
+};
+
+const ReadonlyPositionGridItem = ({
+  actor,
+  coordinate,
+  value,
+}: {
+  actor: Actor;
+  coordinate: "x" | "y";
+  value: number | undefined;
+}) => (
+  <div
+    className="variable-box variable-readonly"
+    draggable={value !== undefined}
+    onDragStart={(e) =>
+      onDragReadonlyValue(e, actor.id, coordinate, value !== undefined ? String(value) : undefined)
+    }
+  >
+    <div className="name">{coordinate === "x" ? "Horizontal" : "Vertical"}</div>
     <div className="value">{value !== undefined ? String(value) : "—"}</div>
   </div>
 );
 
 const ReadonlyAppearanceGridItem = ({
+  actor,
   spritesheet,
   appearance,
 }: {
+  actor: Actor;
   spritesheet: Character["spritesheet"];
   appearance: string | undefined;
 }) => (
-  <div className="variable-box variable-readonly" draggable={false}>
+  <div
+    className="variable-box variable-readonly"
+    draggable={appearance !== undefined}
+    onDragStart={(e) => onDragReadonlyValue(e, actor.id, "appearance", appearance)}
+  >
     <div className="name">Appearance</div>
     <div className="value" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
       {appearance !== undefined ? (
@@ -143,6 +183,7 @@ export const AppearanceDropdown = ({
         {Object.keys(spritesheet.appearances).map((id) => (
           <DropdownItem onClick={() => onChange(id)} key={id}>
             <Sprite spritesheet={spritesheet} appearance={id} fit />
+            <span className="appearance-name">{spritesheet.appearanceNames[id]}</span>
           </DropdownItem>
         ))}
       </DropdownMenu>
@@ -452,6 +493,7 @@ export const ContainerPaneVariables = ({
           <>
             {readonly ? (
               <ReadonlyAppearanceGridItem
+                actor={actor}
                 spritesheet={character.spritesheet}
                 appearance={getCommonValue(actors, (a) => a.appearance)}
               />
@@ -468,8 +510,16 @@ export const ContainerPaneVariables = ({
             )}
             {readonly ? (
               <>
-                <ReadonlyGridItem name="Horizontal" value={getCommonValue(actors, (a) => a.position.x)} />
-                <ReadonlyGridItem name="Vertical" value={getCommonValue(actors, (a) => a.position.y)} />
+                <ReadonlyPositionGridItem
+                  actor={actor}
+                  coordinate="x"
+                  value={getCommonValue(actors, (a) => a.position.x)}
+                />
+                <ReadonlyPositionGridItem
+                  actor={actor}
+                  coordinate="y"
+                  value={getCommonValue(actors, (a) => a.position.y)}
+                />
               </>
             ) : (
               <>
@@ -585,7 +635,11 @@ export const ContainerPaneVariables = ({
       <div className="inspector-subnav">
         <Nav pills className="inspector-subnav-pills">
           <NavItem>
-            <NavLink active={subTab === "character"} onClick={() => setSubTab("character")}>
+            <NavLink
+              active={subTab === "character"}
+              onClick={() => setSubTab("character")}
+              title={characterLabel}
+            >
               {characterLabel}
             </NavLink>
           </NavItem>

@@ -1,11 +1,4 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
-} from "typeorm";
+import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import { User } from "./user";
 import { WorldVersion } from "./world-version";
 
@@ -38,7 +31,13 @@ export class World {
   @CreateDateColumn({ type: "timestamptz", default: () => "NOW()" })
   createdAt: Date;
 
-  @UpdateDateColumn({ type: "timestamptz", default: () => "NOW()" })
+  /**
+   * When the game itself was last saved (created, saved or copied). Set by hand
+   * rather than by @UpdateDateColumn: drafts, play counts and publishing don't
+   * change it, and it's compared with unsavedDataUpdatedAt to decide whether
+   * the editor offers a draft, so both come from the same clock.
+   */
+  @Column({ type: "timestamptz", default: () => "NOW()" })
   updatedAt: Date;
 
   @ManyToOne(() => User, { persistence: false })

@@ -102,17 +102,14 @@ router.get("/worlds/explore", optionalUserFromAuth, async (req, res) => {
 });
 
 /**
- * Count a play or a remix. These are other people's doing - they don't change
- * the game - so they leave updatedAt alone; otherwise every play would bump
- * the game to the top of its owner's My Games. (TypeORM sets an
- * @UpdateDateColumn on any save or update unless it's given explicitly.) The
- * increment happens in the database, so two at once can't lose a count.
+ * Count a play or a remix. The increment happens in the database, so two at
+ * once can't lose a count.
  */
 async function incrementCount(id: number, column: "playCount" | "forkCount") {
   await AppDataSource.getRepository(World)
     .createQueryBuilder()
     .update()
-    .set({ [column]: () => `"${column}" + 1`, updatedAt: () => `"updatedAt"` })
+    .set({ [column]: () => `"${column}" + 1` })
     .where("id = :id", { id })
     .execute();
 }
@@ -238,6 +235,7 @@ router.post("/worlds", userFromAuth, async (req, res) => {
       data: source.data,
       thumbnail: source.thumbnail,
       forkParentId: fork ? sourceWorld.id : null,
+      updatedAt: new Date(),
     });
   } else {
     newWorld = AppDataSource.getRepository(World).create({
@@ -245,6 +243,7 @@ router.post("/worlds", userFromAuth, async (req, res) => {
       name: "Untitled",
       data: null,
       thumbnail: "#",
+      updatedAt: new Date(),
     });
   }
   await AppDataSource.getRepository(World).save(newWorld);
@@ -279,6 +278,17 @@ async function publishVersion(world: World) {
   world.published = true;
 }
 
+/** The columns a draft or a discard can change. */
+const DRAFT_COLUMNS = [
+  "name",
+  "unsavedData",
+  "unsavedDataUpdatedAt",
+  "description",
+  "credits",
+  "published",
+  "publishedVersionId",
+] as const;
+
 router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
   if (!req.user) {
     return res.status(401).json({ message: "This user does not exist." });
@@ -294,6 +304,7 @@ router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
     res.status(404).json({ message: "No world with that ID exists for that user." });
     return;
   }
+  const loaded = { ...world };
 
   // Handle different save actions
   if (action === "save") {
@@ -306,7 +317,7 @@ router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
     world.thumbnail = req.body.thumbnail || world.thumbnail;
     world.description = textFieldFrom(req.body, world, "description");
     world.credits = textFieldFrom(req.body, world, "credits");
-    // updatedAt will be automatically updated by TypeORM
+    world.updatedAt = new Date();
   } else if (action === "discard") {
     // Discard: clear unsavedData and timestamp. If the world was never
     // committed (data is still null), remove it entirely so we don't leave a
@@ -331,7 +342,8 @@ router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
     }
     world.description = textFieldFrom(req.body, world, "description");
     world.credits = textFieldFrom(req.body, world, "credits");
-    // Don't update updatedAt when saving draft
+    // updatedAt stays the last save's time: the editor offers this draft
+    // because it's newer than that.
   }
 
   // Editors loaded before published versions existed publish and unpublish by
@@ -345,7 +357,20 @@ router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
     await publishVersion(world);
   }
 
-  await AppDataSource.getRepository(World).save(world);
+  if (action === "save") {
+    await AppDataSource.getRepository(World).save(world);
+  } else {
+    // Write just the columns this request changed. save() would write back
+    // every column that differs from the row as it is now, so a save that
+    // landed after we loaded the world would lose its data and updatedAt.
+    const changed = DRAFT_COLUMNS.filter((column) => world[column] !== loaded[column]);
+    if (changed.length) {
+      await AppDataSource.getRepository(World).update(
+        world.id,
+        Object.fromEntries(changed.map((column) => [column, world[column]])),
+      );
+    }
+  }
 
   res.json(
     Object.assign({}, world.serialize(), {
