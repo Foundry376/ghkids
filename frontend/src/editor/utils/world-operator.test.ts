@@ -319,6 +319,69 @@ describe("world-operator integration", () => {
       });
     });
 
+  describe("clicking one of several copies", () => {
+    // The rule was recorded on slot-b, so its rule actor keeps slot-b's stage id
+    // and the click condition compares against it.
+    const recordedId = "actor:slot-b";
+    const dropOnClick = makeRule({
+      id: "drop-on-click",
+      mainActorId: recordedId,
+      actors: { [recordedId]: makeActor({ id: recordedId, characterId: "slot" }) },
+      conditions: [
+        {
+          key: "clicked",
+          enabled: true,
+          left: { globalId: "click" },
+          comparator: "=",
+          right: { constant: recordedId },
+        },
+      ],
+      actions: [{ type: "appearance", actorId: recordedId, value: { constant: "dropped" } }],
+    });
+    const characters = { slot: makeCharacter({ id: "slot", rules: [dropOnClick] }) };
+    const slotIds = ["actor:slot-a", recordedId, "actor:slot-c"];
+    const world = makeWorld({
+      stage: makeStage({
+        id: "stage-1",
+        actors: Object.fromEntries(
+          slotIds.map((id, i) => [
+            id,
+            makeActor({ id, characterId: "slot", position: { x: i + 1, y: 5 } }),
+          ]),
+        ),
+      }),
+    });
+    const droppedAfterClicking = (clickedId: string) => {
+      const result = runSimulation(world, characters, 1, [makeInput({ clicks: [clickedId] })]);
+      const actors = result.stages["stage-1"].actors;
+      return slotIds.filter((id) => actors[id].appearance === "dropped");
+    };
+
+    it("fires only for the copy the rule was recorded on when that copy is clicked", () => {
+      expect(droppedAfterClicking(recordedId)).to.deep.equal([recordedId]);
+    });
+
+    it("fires only for another copy when that copy is clicked", () => {
+      expect(droppedAfterClicking("actor:slot-c")).to.deep.equal(["actor:slot-c"]);
+    });
+
+    it("can still check that the clicked actor is not this one", () => {
+      const notMe = makeRule({
+        ...dropOnClick,
+        id: "not-me",
+        conditions: [{ ...dropOnClick.conditions[0], comparator: "!=" }],
+      });
+      const result = runSimulation(world, { slot: { ...characters.slot, rules: [notMe] } }, 1, [
+        makeInput({ clicks: [recordedId] }),
+      ]);
+      const actors = result.stages["stage-1"].actors;
+      expect(slotIds.filter((id) => actors[id].appearance === "dropped")).to.deep.equal([
+        "actor:slot-a",
+        "actor:slot-c",
+      ]);
+    });
+  });
+
   describe("actors sharing a square", () => {
     // "Fall down", with the actor's own square and the one below set to
     // "don't care" so two stacked actors can still fall.

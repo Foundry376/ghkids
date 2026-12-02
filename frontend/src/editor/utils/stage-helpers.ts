@@ -404,7 +404,18 @@ export function resolveRuleValue(
     // If the rule says "global X must be actor Y", "Y" is an ID within the rule.
     // We need to map it to that actor on the stage for it to ever evaluate to true.
     if (value && value.startsWith("actor:")) {
-      return Object.keys(stageActorForId).find((id) => stageActorForId[id].id === value) ?? value;
+      const ruleActorId = Object.keys(stageActorForId).find(
+        (id) => stageActorForId[id].id === value,
+      );
+      if (ruleActorId) {
+        return ruleActorId;
+      }
+      // The actor isn't one of the actors this rule matched. Rule actor IDs are
+      // copied from the stage actors the rule was recorded on, so the raw stage ID
+      // can still equal one of them (eg: clicking the exact copy the rule was
+      // recorded on). Returning it would make "Clicked Actor is <rule actor>"
+      // pass for every copy of the character, so return nothing in that case.
+      return value in stageActorForId ? null : value;
     }
     return value;
   }
