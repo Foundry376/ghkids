@@ -33,7 +33,9 @@ export function getCurrentStage(state: EditorState) {
   return getCurrentStageForWorld(state.world);
 }
 
-export function getCurrentStageForWorld(world: Pick<World, "stages" | "globals">): Stage | null {
+export function getCurrentStageForWorld(
+  world: Pick<World, "stages" | "globals" | "previewStageId">,
+): Stage | null {
   if (!world) {
     return null;
   }
@@ -42,7 +44,7 @@ export function getCurrentStageForWorld(world: Pick<World, "stages" | "globals">
     return null;
   }
 
-  const currentId = world.globals.selectedStageId?.value ?? stageIds[0];
+  const currentId = world.previewStageId ?? world.globals.selectedStageId?.value ?? stageIds[0];
   // Fall back to first stage if selected stage was deleted
   return world.stages[currentId] ?? world.stages[stageIds[0]] ?? null;
 }

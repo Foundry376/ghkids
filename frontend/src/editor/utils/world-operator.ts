@@ -962,6 +962,9 @@ export default function WorldOperator(
 
     return u(
       {
+        // The preview is a picture of this level, even when the rule's
+        // conditions or actions set Current Level to another one.
+        previewStageId: stage.id,
         globals: u.constant(globals),
         stages: stageUpdates,
         evaluatedTickFrames: frameAccumulator.getFrames(),

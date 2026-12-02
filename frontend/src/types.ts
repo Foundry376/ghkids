@@ -415,6 +415,11 @@ export type WorldMinimal = {
   evaluatedTickFrames?: Frame[];
   /** URLs of the sounds played by rules during the last tick. */
   evaluatedSounds?: string[];
+  /**
+   * Only on a rule's before/after picture: the level the rule is laid out on.
+   * Shown instead of Current Level, which the rule may change.
+   */
+  previewStageId?: string;
 };
 
 export type World = WorldMinimal & {
