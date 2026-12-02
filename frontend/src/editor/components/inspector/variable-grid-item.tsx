@@ -355,7 +355,8 @@ export const VariableGridItem = ({
         onChangeRange={(random) => onChangeDefinition(definition.id, { random })}
       />
     );
-  } else if (readonly) {
+  } else if (readonly && type !== "stage" && type !== "actor") {
+    // Levels and actors are stored as ids; show them by name or picture below.
     content = <div className="value">{isMixed ? "—" : displayValue}</div>;
   } else if (type === "boolean") {
     // Read through the same fallback the engine uses: an unusable value means
@@ -396,6 +397,7 @@ export const VariableGridItem = ({
       <ConnectedStagePicker
         value={`${displayValue}`}
         disabled={disabled}
+        readonly={readonly}
         onChange={(e) => onChangeValue(definition.id, e.target.value)}
       />
     );

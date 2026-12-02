@@ -11,6 +11,7 @@ import {
   Point,
 } from "./helpers";
 import { ColorOptions } from "./pixel-color-picker";
+import { removeEdgeBackground } from "./remove-background";
 import * as Tools from "./tools";
 import { PixelImageData, PixelInteraction } from "./types";
 
@@ -550,36 +551,9 @@ export class PaintModel {
           (rawImageData) => {
             CreatePixelImageData.call(rawImageData as PixelImageData);
 
-            const name = data.name?.toLowerCase();
-            const magicWandTool = TOOLS_LIST.find((t) => t.name === "magicWand");
-            if (!magicWandTool) {
-              resolve({ imageData: rawImageData as PixelImageData, name });
-              return;
-            }
-
-            const tempState = {
-              ...this.state,
-              tool: magicWandTool,
-              imageData: rawImageData as PixelImageData,
-              selectionImageData: null,
-              selectionOffset: { x: 0, y: 0 },
-            };
-            const afterMousedown = magicWandTool.mousedown({ x: 0, y: 0 }, tempState);
-            const afterMousemove = magicWandTool.mousemove(
-              { x: 0, y: 0 },
-              { ...tempState, ...afterMousedown },
-            );
-            const afterMouseup = magicWandTool.mouseup({
-              ...tempState,
-              ...afterMousedown,
-              ...afterMousemove,
-            });
-            // imageData in afterMouseup has background pixels cleared
-            const resultImageData = (afterMouseup as Partial<PaintState>).imageData;
-            resolve({
-              imageData: (resultImageData ?? rawImageData) as PixelImageData,
-              name,
-            });
+            // Clear the solid background the sprite was drawn on.
+            removeEdgeBackground(rawImageData);
+            resolve({ imageData: rawImageData as PixelImageData, name: data.name?.toLowerCase() });
           },
         );
       });

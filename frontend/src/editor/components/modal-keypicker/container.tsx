@@ -47,6 +47,11 @@ export const KeypickerContainer = () => {
   };
 
   const _onKeyDown = (event: { key: string; preventDefault: () => void }) => {
+    // Escape is the editor's cancel key, and the game only sees it while
+    // playing (see the stage's key handler), so don't offer it for new rules.
+    if (event.key === "Escape") {
+      return;
+    }
     setKey(canonicalKey(event.key));
     event.preventDefault();
   };
