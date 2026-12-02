@@ -247,6 +247,13 @@ function useGlobalHeldKeys(worldId: string) {
         return;
       }
 
+      // Keys typed into a dialog (like choosing the key for a rule) aren't
+      // game input. A pressed key now waits for the next tick, so letting one
+      // through here would make the game react to it later.
+      if (document.body.classList.contains("modal-open")) {
+        return;
+      }
+
       if (event.metaKey || event.ctrlKey || event.shiftKey) {
         return;
       }
