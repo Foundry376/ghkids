@@ -11,6 +11,7 @@ import {
   makeStage,
   makeWorld,
 } from "../utils/__tests__/test-fixtures";
+import { getCurrentStageForWorld } from "../utils/selectors";
 import initialState from "./initial-state";
 import recordingReducer from "./recording-reducer";
 
@@ -58,7 +59,11 @@ describe("recordingReducer", () => {
         upsertGlobal(WORLDS.AFTER, "score", { value: "5" }),
         entireState,
       );
-      next = recordingReducer(next, upsertGlobal(WORLDS.AFTER, "score", { value: "6" }), entireState);
+      next = recordingReducer(
+        next,
+        upsertGlobal(WORLDS.AFTER, "score", { value: "6" }),
+        entireState,
+      );
       expect(next.actions).to.have.length(1);
       expect(next.afterWorld.globals.score.value).to.equal("6");
     });
@@ -70,6 +75,33 @@ describe("recordingReducer", () => {
         entireState,
       );
       expect(next.actions).to.deep.equal([]);
+    });
+
+    it("keeps the after picture on the rule's level when Current Level changes", () => {
+      const level2 = makeStage({ id: "stage-2", actors: {} });
+      const twoLevels = { ...world, stages: { ...world.stages, [level2.id]: level2 } };
+      const state = { ...entireState, world: twoLevels } as EditorState;
+      const recording = recordingReducer(
+        initialState.recording,
+        { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "hero-char", actor: hero },
+        state,
+      );
+      const next = recordingReducer(
+        recording,
+        upsertGlobal(WORLDS.AFTER, "selectedStageId", { value: "stage-2" }),
+        state,
+      );
+      expect(next.actions).to.deep.equal([
+        {
+          type: "global",
+          global: "selectedStageId",
+          operation: "set",
+          value: { constant: "stage-2" },
+        },
+      ]);
+      expect(next.afterWorld.globals.selectedStageId.value).to.equal("stage-2");
+      expect(getCurrentStageForWorld(next.afterWorld)?.id).to.equal("stage-1");
+      expect(getCurrentStageForWorld(next.afterWorld)?.actors.hero).to.exist;
     });
 
     it("doesn't record edits to the live world", () => {
