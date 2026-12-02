@@ -64,6 +64,20 @@ describe("removeEdgeBackground", () => {
     expect(alphaAt(img, 20, 20)).to.equal(255);
   });
 
+  it("finds a background whose noise straddles a color boundary, against a sprite along an edge", () => {
+    // Gray 127/128 checks: a background split across any fixed color buckets.
+    // The grass along the bottom covers more of the edge than either half.
+    const GRASS: RGB = [60, 160, 50];
+    const img = image((x, y) =>
+      y >= 25 ? GRASS : (x + y) % 2 ? [127, 127, 127] : [128, 128, 128],
+    );
+    expect(removeEdgeBackground(img)).to.equal(40 * 25);
+    expect(alphaAt(img, 0, 0)).to.equal(0);
+    expect(alphaAt(img, 20, 24)).to.equal(0);
+    expect(alphaAt(img, 20, 25)).to.equal(255);
+    expect(alphaAt(img, 0, 39)).to.equal(255);
+  });
+
   it("leaves a sprite drawn edge to edge alone, like a metal wall with rivets", () => {
     const rivets = [
       [5, 5],
