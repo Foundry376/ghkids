@@ -3,7 +3,7 @@ import { useState } from "react";
 import { connect } from "react-redux";
 
 import { EditorState, World } from "../../../types";
-import { getStages } from "../../utils/selectors";
+import { getStages, getStagesListForWorld } from "../../utils/selectors";
 
 const StagePicker = (props: {
   onChange: (e: { target: { value: string } }) => void;
@@ -24,13 +24,11 @@ const StagePicker = (props: {
     <ButtonDropdown size="sm" disabled={disabled} isOpen={open} toggle={() => setOpen(!open)}>
       <DropdownToggle caret>{stages[value] ? stages[value].name : "None"}</DropdownToggle>
       <DropdownMenu>
-        {Object.values(stages)
-          .sort((a, b) => a.order - b.order)
-          .map((s) => (
-            <DropdownItem onClick={() => onChange({ target: { value: s.id } })} key={s.id}>
-              {s.name}
-            </DropdownItem>
-          ))}
+        {getStagesListForWorld({ stages }).map((s) => (
+          <DropdownItem onClick={() => onChange({ target: { value: s.id } })} key={s.id}>
+            {s.name}
+          </DropdownItem>
+        ))}
       </DropdownMenu>
     </ButtonDropdown>
   );
