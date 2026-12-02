@@ -312,6 +312,65 @@ describe("recordingReducer: editing an actor's variable in the after picture", (
   });
 });
 
+describe("recordingReducer: moving a door's destination in the after picture", () => {
+  const door = makeActor({
+    id: "door",
+    characterId: "door-char",
+    position: { x: 4, y: 4 },
+    variableValues: { "door-dest-x": "5", "door-dest-y": "4" },
+  });
+  const doorState = {
+    ...entireState,
+    world: {
+      ...world,
+      stages: { "stage-1": { ...world.stages["stage-1"], actors: { hero, door } } },
+    },
+    characters: {
+      ...entireState.characters,
+      "door-char": makeCharacter({
+        id: "door-char",
+        kind: "door",
+        variables: {
+          "door-dest-x": { id: "door-dest-x", name: "Destination X", defaultValue: "0" },
+          "door-dest-y": { id: "door-dest-y", name: "Destination Y", defaultValue: "0" },
+        },
+      }),
+    },
+  } as unknown as EditorState;
+
+  it("records Put for a move of one square, with both coordinates", () => {
+    const recording = recordingReducer(
+      initialState.recording,
+      { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "door-char", actor: door },
+      doorState,
+    );
+    const next = recordingReducer(
+      recording,
+      changeActors(
+        { worldId: WORLDS.AFTER, stageId: "stage-1", actorIds: ["door"] },
+        { variableValues: { "door-dest-x": "6", "door-dest-y": "5" } },
+      ),
+      doorState,
+    );
+    expect(next.actions).to.deep.equal([
+      {
+        type: "variable",
+        actorId: "door",
+        variable: "door-dest-x",
+        operation: "set",
+        value: { constant: "6" },
+      },
+      {
+        type: "variable",
+        actorId: "door",
+        variable: "door-dest-y",
+        operation: "set",
+        value: { constant: "5" },
+      },
+    ]);
+  });
+});
+
 describe("recordingReducer: editing a Level variable in the after picture", () => {
   it("records going up by one as Add 1", () => {
     const next = recordingReducer(
