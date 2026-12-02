@@ -279,6 +279,17 @@ async function publishVersion(world: World) {
   world.published = true;
 }
 
+/** The columns a draft or a discard can change. */
+const DRAFT_COLUMNS = [
+  "name",
+  "unsavedData",
+  "unsavedDataUpdatedAt",
+  "description",
+  "credits",
+  "published",
+  "publishedVersionId",
+] as const;
+
 router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
   if (!req.user) {
     return res.status(401).json({ message: "This user does not exist." });
@@ -294,6 +305,7 @@ router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
     res.status(404).json({ message: "No world with that ID exists for that user." });
     return;
   }
+  const loaded = { ...world };
 
   // Handle different save actions
   if (action === "save") {
@@ -345,21 +357,23 @@ router.put("/worlds/:objectId", userFromAuth, async (req, res) => {
     await publishVersion(world);
   }
 
-  const lastSavedAt = world.updatedAt;
-  await AppDataSource.getRepository(World).save(world);
-
-  // updatedAt is when the game was last saved: the editor offers a draft only
-  // if it's newer than that. TypeORM stamps an @UpdateDateColumn on every
-  // save, which would put it a moment after a draft's unsavedDataUpdatedAt,
-  // so put it back for anything but a save.
-  if (action !== "save") {
+  if (action === "save") {
+    await AppDataSource.getRepository(World).save(world);
+  } else {
+    // updatedAt is when the game was last saved: the editor offers a draft only
+    // if it's newer than that. TypeORM's save() stamps an @UpdateDateColumn, so
+    // write just the columns this request changed and leave updatedAt as the
+    // row has it - which may be a save that landed after we loaded the world.
+    const changed = DRAFT_COLUMNS.filter((column) => world[column] !== loaded[column]);
     await AppDataSource.getRepository(World)
       .createQueryBuilder()
       .update()
-      .set({ updatedAt: lastSavedAt })
+      .set({
+        ...Object.fromEntries(changed.map((column) => [column, world[column]])),
+        updatedAt: () => `"updatedAt"`,
+      })
       .where("id = :id", { id: world.id })
       .execute();
-    world.updatedAt = lastSavedAt;
   }
 
   res.json(
