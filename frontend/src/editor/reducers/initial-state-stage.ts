@@ -6,6 +6,8 @@ import { Stage } from "../../types";
  */
 export const DEFAULT_STAGE_BACKGROUND = "#5b87b0";
 
+// New levels don't wrap: an actor that walks off one edge stopping there is
+// what kids expect. Wrapping is a choice they make in the Level settings.
 const InitialStage: Stage = {
   id: "5233a60cfd685f755e000002",
   name: "Level 1",
@@ -14,9 +16,9 @@ const InitialStage: Stage = {
   backgroundFade: false,
   variableValues: {
     width: "22",
-    wrapX: "true",
+    wrapX: "false",
     height: "13",
-    wrapY: "true",
+    wrapY: "false",
     tileSize: "40",
     background: DEFAULT_STAGE_BACKGROUND,
   },
