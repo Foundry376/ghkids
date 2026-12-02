@@ -271,9 +271,7 @@ function useGlobalHeldKeys(worldId: string) {
     };
 
     const onWindowBlur = () => {
-      if (releaseSource(source)) {
-        syncHeldKeys();
-      }
+      releaseSource(source);
     };
 
     document.addEventListener("keydown", onDocumentKeyDown);

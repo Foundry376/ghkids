@@ -110,7 +110,7 @@ function xOf(store: Store<EditorState>) {
 // (the on-screen touch keys) declare their own.
 const KEYBOARD: KeySource = {};
 
-/** What the key handler does on keydown: record the hold, then sync the input. */
+/** What the key handler does on keydown: record the hold, then add it to the input. */
 function pressKey(store: Store<EditorState>, key: string, source: KeySource = KEYBOARD) {
   holdKeys(source, [key]);
   store.dispatch(recordInputForGameState(WORLDS.ROOT, { keys: heldKeysAsInput() }));
@@ -247,6 +247,21 @@ describe("held keys", () => {
 
       tick(store, 3);
       expect(xOf(store)).to.equal(3);
+    });
+
+    it("still fires for a tap when another key is pressed before the tick", () => {
+      const store = makeEditorStore();
+      pressKey(store, RIGHT);
+      releaseKey(RIGHT);
+      pressKey(store, "ArrowUp");
+      releaseKey("ArrowUp");
+
+      tick(store);
+      expect(xOf(store)).to.equal(3);
+      expect(store.getState().world.globals.keypress.value.split(",")).to.have.members([
+        RIGHT,
+        "ArrowUp",
+      ]);
     });
 
     it("moves while two keys are held at once", () => {

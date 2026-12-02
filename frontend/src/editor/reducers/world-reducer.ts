@@ -101,9 +101,12 @@ export default function worldReducer(
       );
     }
     case Types.INPUT_FOR_GAME_STATE: {
+      // New keys and clicks are added to the ones still waiting for the next
+      // tick, never swapped for them: a key tapped and let go just before
+      // another is pressed still gets its tick. Only tick() takes input away.
       const inputUpdates: { keys?: unknown; clicks?: unknown } = {};
       if (action.keys !== undefined) {
-        inputUpdates.keys = u.constant(action.keys);
+        inputUpdates.keys = action.keys;
       }
       if (action.clicks !== undefined) {
         inputUpdates.clicks = action.clicks;
