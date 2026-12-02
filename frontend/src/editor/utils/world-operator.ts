@@ -57,7 +57,12 @@ import {
 } from "./stage-helpers";
 import { deepClone, makeId } from "./utils";
 import { coerceToBoundedInteger } from "./variable-coercion";
-import { CONTAINER_TYPES, FLOW_BEHAVIORS, MAX_LOOP_ITERATIONS } from "./world-constants";
+import {
+  CONTAINER_TYPES,
+  FLOW_BEHAVIORS,
+  MAX_HISTORY_LENGTH,
+  MAX_LOOP_ITERATIONS,
+} from "./world-constants";
 
 /**
  * Unticks the world until its history is exhausted, returning it to the state
@@ -396,7 +401,22 @@ export default function WorldOperator(
       rule: Rule | NonNullable<RuleTreeFlowItem["check"]>,
     ): CheckRuleScenarioResult {
       const ruleActorsUsed = new Set<string>(); // x-y-ruleactorId
-      const stageActorsForRuleActorIds: { [ruleActorId: string]: Actor } = {};
+      // The rule is being checked for `me`, so its main actor is `me` - not
+      // another actor of the same character sharing the square.
+      const self = actors[me.id];
+      const stageActorsForRuleActorIds: { [ruleActorId: string]: Actor } = self
+        ? { [rule.mainActorId]: self }
+        : {};
+      const ruleActorIdsForStageActorIds: { [stageActorId: string]: string } = self
+        ? { [self.id]: rule.mainActorId }
+        : {};
+      // Rule actors and stage actors pair up one to one: a pair can meet again
+      // on another square the actor covers, but neither can pair with another.
+      const isFreeFor = (ruleActor: Actor, stageActor: Actor) =>
+        (!stageActorsForRuleActorIds[ruleActor.id] ||
+          stageActorsForRuleActorIds[ruleActor.id] === stageActor) &&
+        (!ruleActorIdsForStageActorIds[stageActor.id] ||
+          ruleActorIdsForStageActorIds[stageActor.id] === ruleActor.id);
 
       // Initialize details tracking
       const squares: EvaluatedSquare[] = [];
@@ -516,13 +536,16 @@ export default function WorldOperator(
           // For actual rule execution, the full match is still required.
           let squarePassed = true;
           for (const s of stageActorsAtPos) {
-            let match = ruleActorsAtPos.find((r) =>
-              actorsMatch(s, r, rule.conditions, stageActorsForReferencedActorId),
+            let match = ruleActorsAtPos.find(
+              (r) =>
+                isFreeFor(r, s) &&
+                actorsMatch(s, r, rule.conditions, stageActorsForReferencedActorId),
             );
 
             if (!match) {
               match = ruleActorsAtPos.find(
                 (r) =>
+                  isFreeFor(r, s) &&
                   r.characterId === s.characterId &&
                   !ruleActorsUsed.has(`${r.id}-${wrappedStagePos.x}-${wrappedStagePos.y}`),
               );
@@ -530,6 +553,7 @@ export default function WorldOperator(
 
             if (match) {
               stageActorsForRuleActorIds[match.id] = s;
+              ruleActorIdsForStageActorIds[s.id] = match.id;
               ruleActorsUsed.add(`${match.id}-${wrappedStagePos.x}-${wrappedStagePos.y}`);
             } else if (!ignoreExtraActors) {
               squarePassed = false;
@@ -1089,9 +1113,12 @@ export default function WorldOperator(
       evaluatedRuleDetails: u.constant(evaluatedRuleDetails),
       evaluatedTickFrames: frameAccumulator.getFrames(),
       evaluatedSounds: u.constant(Array.from(new Set(sounds))),
+      // Keep the newest MAX_HISTORY_LENGTH entries. (A negative start counts
+      // from the end, so slicing from `length - max` kept only the newest
+      // `max - length` entries once the history was half full.)
       history: (values: HistoryItem[]) =>
         evaluatedSomeRule && historyDelta
-          ? [...values.slice(values.length - 500), historyDelta]
+          ? [...values.slice(-(MAX_HISTORY_LENGTH - 1)), historyDelta]
           : values,
     };
 
