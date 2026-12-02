@@ -160,7 +160,8 @@ export function sortActorsByZOrder(
   characterZOrder: string[],
   raisedActorIds?: string[],
 ): Actor[] {
-  const raised = (a: Actor) => (raisedActorIds?.includes(a.id) ? 1 : 0);
+  const raisedIds = new Set(raisedActorIds);
+  const raised = (a: Actor) => (raisedIds.has(a.id) ? 1 : 0);
   return [...actors].sort((a, b) => {
     const zA = characterZOrder.indexOf(a.characterId);
     const zB = characterZOrder.indexOf(b.characterId);
