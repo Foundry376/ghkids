@@ -401,7 +401,17 @@ export default function WorldOperator(
       rule: Rule | NonNullable<RuleTreeFlowItem["check"]>,
     ): CheckRuleScenarioResult {
       const ruleActorsUsed = new Set<string>(); // x-y-ruleactorId
-      const stageActorsForRuleActorIds: { [ruleActorId: string]: Actor } = {};
+      // The rule is being checked for `me`, so its main actor is `me` - not
+      // another actor of the same character sharing the square.
+      const self = actors[me.id];
+      const stageActorsForRuleActorIds: { [ruleActorId: string]: Actor } = self
+        ? { [rule.mainActorId]: self }
+        : {};
+      // A rule actor already standing for one stage actor can't also stand for
+      // another one (it can for the same one again, on another of its squares).
+      const isFreeFor = (ruleActor: Actor, stageActor: Actor) =>
+        !stageActorsForRuleActorIds[ruleActor.id] ||
+        stageActorsForRuleActorIds[ruleActor.id] === stageActor;
 
       // Initialize details tracking
       const squares: EvaluatedSquare[] = [];
@@ -521,13 +531,16 @@ export default function WorldOperator(
           // For actual rule execution, the full match is still required.
           let squarePassed = true;
           for (const s of stageActorsAtPos) {
-            let match = ruleActorsAtPos.find((r) =>
-              actorsMatch(s, r, rule.conditions, stageActorsForReferencedActorId),
+            let match = ruleActorsAtPos.find(
+              (r) =>
+                isFreeFor(r, s) &&
+                actorsMatch(s, r, rule.conditions, stageActorsForReferencedActorId),
             );
 
             if (!match) {
               match = ruleActorsAtPos.find(
                 (r) =>
+                  isFreeFor(r, s) &&
                   r.characterId === s.characterId &&
                   !ruleActorsUsed.has(`${r.id}-${wrappedStagePos.x}-${wrappedStagePos.y}`),
               );

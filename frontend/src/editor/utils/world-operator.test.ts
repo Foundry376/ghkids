@@ -4,6 +4,7 @@ import {
   makeActor,
   makeCharacter,
   makeEventGroup,
+  makeExtent,
   makeRule,
   makeStage,
   makeWorld,
@@ -261,6 +262,39 @@ describe("world-operator integration", () => {
         applyActions: true,
       }) as World;
       expect(result.evaluatedSounds).to.deep.equal([]);
+    });
+  });
+
+  describe("actors sharing a square", () => {
+    // "Fall down", with the actor's own square and the one below set to
+    // "don't care" so two stacked actors can still fall.
+    const fall = makeRule({
+      id: "fall",
+      mainActorId: "rule-actor",
+      actors: { "rule-actor": makeActor({ id: "rule-actor", characterId: "rock" }) },
+      extent: makeExtent({ ymin: -1, ignored: { "0,0": true, "0,-1": true } }),
+      actions: [{ type: "move", actorId: "rule-actor", offset: { x: 0, y: -1 } }],
+    });
+    const characters = {
+      rock: makeCharacter({
+        id: "rock",
+        rules: [makeEventGroup({ id: "idle", event: "idle", rules: [fall] })],
+      }),
+    };
+    const world = makeWorld({
+      stage: makeStage({
+        id: "stage-1",
+        actors: {
+          a: makeActor({ id: "a", characterId: "rock", position: { x: 1, y: 5 } }),
+          b: makeActor({ id: "b", characterId: "rock", position: { x: 1, y: 5 } }),
+        },
+      }),
+    });
+
+    it("runs each actor's rule on that actor, not on the one it's stacked with", () => {
+      const result = runSimulation(world, characters, 1);
+      expect(result.stages["stage-1"].actors.a.position).to.deep.equal({ x: 1, y: 4 });
+      expect(result.stages["stage-1"].actors.b.position).to.deep.equal({ x: 1, y: 4 });
     });
   });
 });
