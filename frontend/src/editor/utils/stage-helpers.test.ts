@@ -9,12 +9,12 @@ import {
   comparatorMatches,
   findRule,
   getVariableValue,
+  moveOntoStage,
   pointApplyingTransform,
   pointByAdding,
   pointIsInside,
   pointIsOutside,
   resolveRuleValue,
-  shiftOntoStage,
   sortActorIdsByTickOrder,
   stagePositionsBetween,
   stageSquareForPixelOffset,
@@ -1225,32 +1225,65 @@ describe("stage-helpers", () => {
     });
   });
 
-  describe("shiftOntoStage", () => {
-    // A 3x3 block of squares with its top-left at (x, y), Y-up.
-    const block = (x: number, y: number) =>
-      [0, 1, 2].flatMap((dx) => [0, 1, 2].map((dy) => ({ x: x + dx, y: y - dy })));
+  describe("moveOntoStage", () => {
+    // A one-square character, and a 3x3 one whose position is its top-left
+    // square (Y-up, so it fills x..x+2 and y-2..y).
+    const characters = {
+      dot: {
+        id: "dot",
+        name: "Dot",
+        rules: [],
+        spritesheet: { appearances: { a: ["data:..."] }, appearanceNames: { a: "A" } },
+        variables: {},
+      },
+      block: {
+        id: "block",
+        name: "Block",
+        rules: [],
+        spritesheet: {
+          appearances: { a: ["data:..."] },
+          appearanceNames: { a: "A" },
+          appearanceInfo: {
+            a: {
+              width: 3,
+              height: 3,
+              anchor: { x: 0, y: 0 },
+              filled: Object.fromEntries(
+                [0, 1, 2].flatMap((dx) => [0, 1, 2].map((dy) => [`${dx},${dy}`, true])),
+              ),
+            },
+          },
+        },
+        variables: {},
+      },
+    } as unknown as Characters;
+    const dropped = (characterId: string, x: number, y: number) => {
+      const position = { x, y };
+      moveOntoStage(position, { characterId, appearance: "a" }, characters, 20, 10);
+      return position;
+    };
 
     it("leaves a sprite that is on the stage alone", () => {
-      expect(shiftOntoStage([{ x: 1, y: 10 }], 20, 10)).to.deep.equal({ x: 0, y: 0 });
-      expect(shiftOntoStage([{ x: 20, y: 1 }], 20, 10)).to.deep.equal({ x: 0, y: 0 });
+      expect(dropped("dot", 1, 10)).to.deep.equal({ x: 1, y: 10 });
+      expect(dropped("dot", 20, 1)).to.deep.equal({ x: 20, y: 1 });
     });
 
     it("moves a one-square sprite that landed a square past an edge back onto it", () => {
-      expect(shiftOntoStage([{ x: 6, y: 11 }], 20, 10)).to.deep.equal({ x: 0, y: -1 });
-      expect(shiftOntoStage([{ x: 0, y: 0 }], 20, 10)).to.deep.equal({ x: 1, y: 1 });
-      expect(shiftOntoStage([{ x: 21, y: 5 }], 20, 10)).to.deep.equal({ x: -1, y: 0 });
+      expect(dropped("dot", 6, 11)).to.deep.equal({ x: 6, y: 10 });
+      expect(dropped("dot", 0, 0)).to.deep.equal({ x: 1, y: 1 });
+      expect(dropped("dot", 21, 5)).to.deep.equal({ x: 20, y: 5 });
     });
 
     it("leaves a big sprite that still overlaps the stage where it was dropped", () => {
       // Grabbed near its bottom-right and dropped in the first column and top row.
-      expect(shiftOntoStage(block(-1, 12), 20, 10)).to.deep.equal({ x: 0, y: 0 });
+      expect(dropped("block", -1, 12)).to.deep.equal({ x: -1, y: 12 });
       // Hanging off the right and bottom edges.
-      expect(shiftOntoStage(block(19, 2), 20, 10)).to.deep.equal({ x: 0, y: 0 });
+      expect(dropped("block", 19, 2)).to.deep.equal({ x: 19, y: 2 });
     });
 
     it("moves a big sprite that is entirely past an edge only until it touches it", () => {
-      expect(shiftOntoStage(block(-3, 5), 20, 10)).to.deep.equal({ x: 2, y: 0 });
-      expect(shiftOntoStage(block(5, 14), 20, 10)).to.deep.equal({ x: 0, y: -2 });
+      expect(dropped("block", -3, 5)).to.deep.equal({ x: -1, y: 5 });
+      expect(dropped("block", 5, 14)).to.deep.equal({ x: 5, y: 12 });
     });
   });
 
