@@ -522,6 +522,29 @@ export function applyTransformOperation(
   throw new Error(`applyTransformOperation unknown operation ${operation}`);
 }
 
+/**
+ * The value that keeps a Turn action doing the same thing when it switches between
+ * "to" (set) and "by" (add), for an actor that faces `existing` before it runs.
+ */
+export function transformValueForOperation(
+  existing: ActorTransform | undefined,
+  value: string,
+  operation: "set" | "add",
+): string {
+  const from = existing && isActorTransform(existing) ? existing : "0";
+  if (!isActorTransform(value)) {
+    return value;
+  }
+  const table = RELATIVE_TRANSFORMS[from];
+  if (operation === "add") {
+    // "to value" becomes "by" the turn that takes the actor from `from` to value.
+    const turns = Object.keys(table) as ActorTransform[];
+    return turns.find((turn) => table[turn] === value) ?? value;
+  }
+  // "by value" becomes "to" wherever that turn leaves the actor.
+  return table[value];
+}
+
 export function applyVariableOperation(existing: string, operation: MathOperation, value: string) {
   if (operation === "add") {
     return `${Number(existing) + Number(value)}`;

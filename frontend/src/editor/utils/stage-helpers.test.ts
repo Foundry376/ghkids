@@ -17,6 +17,7 @@ import {
   sortActorIdsByTickOrder,
   stagePositionsBetween,
   stageSquareForPixelOffset,
+  transformValueForOperation,
 } from "./stage-helpers";
 
 describe("stage-helpers", () => {
@@ -506,6 +507,26 @@ describe("stage-helpers", () => {
         expect(pointIsInside({ x: -1, y: 2 }, extent)).to.be.false;
         expect(pointIsInside({ x: 6, y: 2 }, extent)).to.be.false;
       });
+    });
+  });
+
+  describe("transformValueForOperation", () => {
+    const transforms: ActorTransform[] = ["0", "90", "180", "270", "flip-x", "flip-y", "d1", "d2"];
+
+    it("should keep a Turn action's result when it switches between to and by", () => {
+      for (const existing of transforms) {
+        for (const value of transforms) {
+          const by = transformValueForOperation(existing, value, "add") as ActorTransform;
+          expect(applyTransformOperation(existing, "add", by)).to.equal(value);
+          const to = transformValueForOperation(existing, value, "set") as ActorTransform;
+          expect(to).to.equal(applyTransformOperation(existing, "add", value));
+        }
+      }
+    });
+
+    it("should turn 'to 0' into 'by -90' for an actor facing 90", () => {
+      expect(transformValueForOperation("90", "0", "add")).to.equal("270");
+      expect(transformValueForOperation("90", "270", "set")).to.equal("0");
     });
   });
 
