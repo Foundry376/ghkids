@@ -208,12 +208,15 @@ export const VariableBlock = ({
     if (!e.dataTransfer.types.includes("variable")) {
       return;
     }
+    // The drop was meant for this row, so don't let it fall through to the
+    // panel, which would add a new action instead.
+    e.stopPropagation();
     const dropped = ruleValueFromDragPayload(e.dataTransfer.getData("variable"));
     // A variable that isn't in this picture (a character's defaults, an actor
-    // the rule has removed) would leave the row pointing at nothing.
+    // the rule has removed or creates later) would leave the row pointing at
+    // nothing.
     if (dropped && ruleValueTargetExists(dropped, world, actors)) {
       onChange(dropped);
-      e.stopPropagation();
     }
   };
 
