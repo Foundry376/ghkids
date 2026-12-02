@@ -401,6 +401,24 @@ $play-tint: #5bc0de;
     }
   }
 
+  // Lines up with the text boxes above it, which the rule above sizes.
+  &__edit-info-allow-copies {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(420px, 80vw);
+    margin: 4px 0 0;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+
+    input {
+      width: auto;
+      margin: 0;
+      padding: 0;
+    }
+  }
+
   &__edit-info-buttons {
     display: flex;
     justify-content: flex-end;

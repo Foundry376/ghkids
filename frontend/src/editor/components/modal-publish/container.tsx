@@ -11,7 +11,11 @@ import { publishWorld } from "../../../actions/main-actions";
 
 export const PublishContainer = () => {
   const dispatch = useDispatch();
-  const { saveWorld } = useContext(EditorContext);
+  const {
+    saveWorld,
+    allowCopies: savedAllowCopies,
+    setAllowCopies: setSavedAllowCopies,
+  } = useContext(EditorContext);
 
   const open = useEditorSelector((state) => state.ui.modal.openId === MODALS.PUBLISH);
   const metadata = useEditorSelector((state) => state.world.metadata);
@@ -27,9 +31,9 @@ export const PublishContainer = () => {
       setTitle(metadata.name || "");
       setDescription(metadata.description || "");
       setCredits(metadata.credits || "");
-      setAllowCopies(metadata.allowCopies !== false);
+      setAllowCopies(savedAllowCopies);
     }
-  }, [open, metadata.name, metadata.description, metadata.credits, metadata.allowCopies]);
+  }, [open, metadata.name, metadata.description, metadata.credits, savedAllowCopies]);
 
   const _onClose = () => {
     dispatch(dismissModal());
@@ -47,13 +51,12 @@ export const PublishContainer = () => {
     };
 
     // Save the game with its new title, description and credits, then publish what was saved.
-    dispatch(
-      updateWorldMetadata(WORLDS.ROOT, { ...metadata, ...info, allowCopies, published: true }),
-    );
+    dispatch(updateWorldMetadata(WORLDS.ROOT, { ...metadata, ...info, published: true }));
     dispatch(dismissModal());
     try {
       await saveWorld();
       await publishWorld(metadata.id, { ...info, allowCopies });
+      setSavedAllowCopies(allowCopies);
     } catch (e) {
       dispatch(updateWorldMetadata(WORLDS.ROOT, { ...metadata, ...info, published: false }));
       alert(`Codako was unable to publish your game. (Detail: ${(e as Error).message})`);

@@ -520,6 +520,8 @@ const EditorPage = () => {
         isFullscreen: fullscreen.isFullscreen,
         canFullscreen: fullscreen.canFullscreen,
         toggleFullscreen: fullscreen.toggle,
+        allowCopies: world?.allowCopies !== false,
+        setAllowCopies: (allowCopies) => setWorld((w) => w && { ...w, allowCopies }),
       }}
     >
       <div ref={fullscreen.containerRef} className="editor-fullscreen-container">
