@@ -276,7 +276,9 @@ export const RecordingActions = (props: { characters: Characters; recording: Rec
               world={beforeWorld}
               actors={afterStage.actors}
               characters={characters}
-              onChange={(value) => onChange({ ...a, value })}
+              // Only a level picked from the list. A dropped variable would
+              // send the game to a level that doesn't exist.
+              onChange={(value) => "constant" in value && onChange({ ...a, value })}
               impliedDatatype={{ type: "stage" }}
               comparator="="
             />
