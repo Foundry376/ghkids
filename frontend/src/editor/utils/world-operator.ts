@@ -1110,35 +1110,43 @@ export default function WorldOperator(
     }
 
     // Reconstruct the previous state by applying the reverse diff to the current state.
-    const currentStage = getCurrentStageForWorld(previousWorld)!;
+    // The delta names the stages the tick changed. That isn't necessarily the
+    // stage showing now: a rule that switches the Current Level leaves the new
+    // level on screen, and a teleport changes a second stage as well.
+    const stageIds = Object.keys(delta.stages ?? {}).filter((id) => previousWorld.stages[id]);
     const currentSnapshot: HistorySnapshot = {
       input: previousWorld.input,
       globals: previousWorld.globals,
       evaluatedRuleDetails: previousWorld.evaluatedRuleDetails,
-      stages: {
-        [currentStage.id]: {
-          actors: currentStage.actors,
-          variableValues: currentStage.variableValues,
-        },
-      },
+      stages: Object.fromEntries(
+        stageIds.map((id) => [
+          id,
+          {
+            actors: previousWorld.stages[id].actors,
+            variableValues: previousWorld.stages[id].variableValues,
+          },
+        ]),
+      ),
     };
 
     const previousSnapshot = historyUnpatch(
       currentSnapshot as unknown as Record<string, unknown>,
       delta,
     ) as unknown as HistorySnapshot;
-    const stageKey = Object.keys(previousSnapshot.stages)[0];
 
     return u(
       {
         input: u.constant(previousSnapshot.input),
         globals: u.constant(previousSnapshot.globals),
-        stages: {
-          [stageKey]: {
-            actors: u.constant(previousSnapshot.stages[stageKey].actors),
-            variableValues: u.constant(previousSnapshot.stages[stageKey].variableValues),
-          },
-        },
+        stages: Object.fromEntries(
+          stageIds.map((id) => [
+            id,
+            {
+              actors: u.constant(previousSnapshot.stages[id].actors),
+              variableValues: u.constant(previousSnapshot.stages[id].variableValues),
+            },
+          ]),
+        ),
         evaluatedRuleDetails: u.constant(previousSnapshot.evaluatedRuleDetails),
         evaluatedTickFrames: [],
         evaluatedSounds: u.constant([]),
