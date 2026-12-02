@@ -50,18 +50,11 @@ export function getCurrentStageForWorld(world: Pick<World, "stages" | "globals">
 /**
  * The level a game starts on when it's opened, to edit or to play: its first
  * level. Current Level is saved with the rest of the world, so without this a
- * game saved while its author was looking at Level 2 would start there.
- * Levels made before they were numbered all have order 0; among those, the
- * game's original Level 1 comes first.
+ * game saved while its author was looking at Level 2 would start there. The
+ * first level is the one the editor lists first.
  */
 export function getStartStageId(world: Pick<World, "stages">): string | null {
-  const stages = Object.values(world.stages);
-  if (stages.length === 0) {
-    return null;
-  }
-  const lowest = Math.min(...stages.map((s) => s.order ?? 0));
-  const first = stages.filter((s) => (s.order ?? 0) === lowest);
-  return (first.find((s) => s.id === InitialStage.id) ?? first[0]).id;
+  return getStagesListForWorld(world)[0]?.id ?? null;
 }
 
 /** Open the game on its first level. See getStartStageId. */

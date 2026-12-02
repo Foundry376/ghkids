@@ -30,6 +30,15 @@ describe("getStartStageId", () => {
     expect(getStartStageId({ stages })).to.equal("stage:a");
   });
 
+  it("starts on the level listed first when old levels share an order", () => {
+    // Without the original Level 1, ties go by name, the same as the levels list.
+    const stages = {
+      "stage:a": stage("stage:a", "Level 10"),
+      "stage:b": stage("stage:b", "Level 2"),
+    };
+    expect(getStartStageId({ stages })).to.equal("stage:b");
+  });
+
   it("works for a game whose first level has another id", () => {
     const stages = { root: stage("root", "Level 1"), "stage:a": stage("stage:a", "Level 2", 1) };
     expect(getStartStageId({ stages })).to.equal("root");
