@@ -235,6 +235,38 @@ export function actorFilledPoints(actor: Actor, characters: Characters) {
   return results;
 }
 
+/**
+ * Move a dropped actor's `position` back onto the stage if the squares it
+ * fills are entirely past an edge. Rounding the dragged sprite to a square can
+ * land it a square past the edge even though the cursor is over the stage,
+ * where it would be out of sight. An actor that is still partly on the stage
+ * on an axis is left alone on that axis, so big sprites can hang off the edge
+ * on purpose. Like applyAnchorAdjustment, this changes `position` in place;
+ * call it after applyAnchorAdjustment.
+ */
+export function moveOntoStage(
+  position: Position,
+  actor: Pick<Actor, "characterId" | "appearance" | "transform">,
+  characters: Characters,
+  stageWidth: number,
+  stageHeight: number,
+) {
+  const points = actorFilledPoints({ ...actor, position } as Actor, characters);
+  const shift = (values: number[], max: number) => {
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    return hi < 1 ? 1 - hi : lo > max ? max - lo : 0;
+  };
+  position.x += shift(
+    points.map((p) => p.x),
+    stageWidth,
+  );
+  position.y += shift(
+    points.map((p) => p.y),
+    stageHeight,
+  );
+}
+
 export function pointIsOutside({ x, y }: Position, { xmin, xmax, ymin, ymax }: RuleExtent) {
   return x < xmin || x > xmax || y < ymin || y > ymax;
 }

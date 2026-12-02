@@ -51,6 +51,7 @@ import {
   applyAnchorAdjustment,
   buildActorSelection,
   getVariableValue,
+  moveOntoStage,
   pointIsOutside,
   sortActorsByZOrder,
   stagePositionsBetween,
@@ -728,6 +729,7 @@ export const Stage = ({
     const anchorCharacter = characters[anchorActor.characterId];
 
     applyAnchorAdjustment(position, anchorCharacter, anchorActor);
+    moveOntoStage(position, anchorActor, characters, stageWidth, stageHeight);
 
     const offsetX = position.x - anchorActor.position.x;
     const offsetY = position.y - anchorActor.position.y;
@@ -799,6 +801,7 @@ export const Stage = ({
     const appearance = appearanceId ?? defaultAppearanceId(character.spritesheet);
     const newActor = { position, appearance } as Actor;
     applyAnchorAdjustment(position, character, newActor);
+    moveOntoStage(position, { ...newActor, characterId }, characters, stageWidth, stageHeight);
 
     const newActorPoints = actorFilledPoints(newActor, characters).map((p) => `${p.x},${p.y}`);
 

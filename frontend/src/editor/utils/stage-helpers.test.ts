@@ -9,6 +9,7 @@ import {
   comparatorMatches,
   findRule,
   getVariableValue,
+  moveOntoStage,
   pointApplyingTransform,
   pointByAdding,
   pointIsInside,
@@ -1243,6 +1244,68 @@ describe("stage-helpers", () => {
           dragOffset: { dragLeft: 10, dragTop: 10 },
         }),
       ).to.deep.equal({ x: 5, y: stageHeight - 6 });
+    });
+  });
+
+  describe("moveOntoStage", () => {
+    // A one-square character, and a 3x3 one whose position is its top-left
+    // square (Y-up, so it fills x..x+2 and y-2..y).
+    const characters = {
+      dot: {
+        id: "dot",
+        name: "Dot",
+        rules: [],
+        spritesheet: { appearances: { a: ["data:..."] }, appearanceNames: { a: "A" } },
+        variables: {},
+      },
+      block: {
+        id: "block",
+        name: "Block",
+        rules: [],
+        spritesheet: {
+          appearances: { a: ["data:..."] },
+          appearanceNames: { a: "A" },
+          appearanceInfo: {
+            a: {
+              width: 3,
+              height: 3,
+              anchor: { x: 0, y: 0 },
+              filled: Object.fromEntries(
+                [0, 1, 2].flatMap((dx) => [0, 1, 2].map((dy) => [`${dx},${dy}`, true])),
+              ),
+            },
+          },
+        },
+        variables: {},
+      },
+    } as unknown as Characters;
+    const dropped = (characterId: string, x: number, y: number) => {
+      const position = { x, y };
+      moveOntoStage(position, { characterId, appearance: "a" }, characters, 20, 10);
+      return position;
+    };
+
+    it("leaves a sprite that is on the stage alone", () => {
+      expect(dropped("dot", 1, 10)).to.deep.equal({ x: 1, y: 10 });
+      expect(dropped("dot", 20, 1)).to.deep.equal({ x: 20, y: 1 });
+    });
+
+    it("moves a one-square sprite that landed a square past an edge back onto it", () => {
+      expect(dropped("dot", 6, 11)).to.deep.equal({ x: 6, y: 10 });
+      expect(dropped("dot", 0, 0)).to.deep.equal({ x: 1, y: 1 });
+      expect(dropped("dot", 21, 5)).to.deep.equal({ x: 20, y: 5 });
+    });
+
+    it("leaves a big sprite that still overlaps the stage where it was dropped", () => {
+      // Grabbed near its bottom-right and dropped in the first column and top row.
+      expect(dropped("block", -1, 12)).to.deep.equal({ x: -1, y: 12 });
+      // Hanging off the right and bottom edges.
+      expect(dropped("block", 19, 2)).to.deep.equal({ x: 19, y: 2 });
+    });
+
+    it("moves a big sprite that is entirely past an edge only until it touches it", () => {
+      expect(dropped("block", -3, 5)).to.deep.equal({ x: -1, y: 5 });
+      expect(dropped("block", 5, 14)).to.deep.equal({ x: 5, y: 12 });
     });
   });
 
