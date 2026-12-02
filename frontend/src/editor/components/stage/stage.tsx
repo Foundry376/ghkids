@@ -228,12 +228,10 @@ const SpriteDragPreview = ({
  * back into the input each tick clears - without that, a held key would only
  * ever fire once. See utils/held-keys.
  */
-function useGlobalHeldKeys(worldId: string, playbackRunning: boolean) {
+function useGlobalHeldKeys(worldId: string) {
   const dispatch = useDispatch();
   // Identifies this handler's holds among the other live sources.
   const source = useRef<KeySource>({}).current;
-  const playbackRunningRef = useRef(playbackRunning);
-  playbackRunningRef.current = playbackRunning;
 
   useEffect(() => {
     if (!worldId) {
@@ -265,15 +263,11 @@ function useGlobalHeldKeys(worldId: string, playbackRunning: boolean) {
     };
 
     const onDocumentKeyUp = (event: KeyboardEvent) => {
-      if (releaseKeys(source, [canonicalKey(event.key)])) {
-        // When playing, don't sync on keyup - let the key persist until tick() clears it.
-        // This ensures quick key taps are registered even if keyup happens before next tick.
-        // (The next tick won't put it back, because it's no longer held.)
-        // When stopped, sync immediately so Forward button sees current held state.
-        if (!playbackRunningRef.current) {
-          syncHeldKeys();
-        }
-      }
+      // Don't take the key out of the input - let it persist until the next
+      // tick (Play or Step Forward) consumes it, so a quick tap still counts
+      // even if the key is let go before that tick. The tick after won't put
+      // it back, because it's no longer held.
+      releaseKeys(source, [canonicalKey(event.key)]);
     };
 
     const onWindowBlur = () => {
@@ -443,7 +437,7 @@ export const Stage = ({
     }),
   );
 
-  useGlobalHeldKeys(world.id, playback.running);
+  useGlobalHeldKeys(world.id);
 
   // When playback stops, remount the actor sprites so any in-flight CSS
   // transitions snap straight to their final positions.

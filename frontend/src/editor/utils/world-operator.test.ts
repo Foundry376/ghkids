@@ -4,6 +4,7 @@ import {
   makeActor,
   makeCharacter,
   makeEventGroup,
+  makeInput,
   makeRule,
   makeStage,
   makeWorld,
@@ -73,6 +74,19 @@ describe("world-operator integration", () => {
 
     it("should stop at stage boundary (non-wrapping)", () => {
       runScenario(stageBoundaryScenario());
+    });
+  });
+
+  describe("stepping back", () => {
+    it("leaves the keys the player is pressing now, not the ones from that tick", () => {
+      const { world, characters } = movementOnKeyPressScenario();
+      const played = WorldOperator(world, characters).tick({ clearInput: true }) as World;
+      expect(played.history).to.have.length(1);
+      expect(played.input).to.deep.equal(makeInput());
+
+      const rewound = WorldOperator(played, characters).untick() as World;
+      expect(rewound.stages).to.deep.equal(world.stages);
+      expect(rewound.input).to.deep.equal(makeInput());
     });
   });
 

@@ -58,7 +58,8 @@ export function advanceGameState(
 }
 
 /**
- * Advances the world one frame for the playback loop.
+ * Advances the world one frame for the playback loop and the Step Forward
+ * button, so a step sees the same input a played tick would.
  *
  * Each tick clears the input it consumed, so that a key tapped between two
  * ticks fires exactly once. A key that is still physically down has to be put
