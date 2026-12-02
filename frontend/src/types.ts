@@ -396,7 +396,6 @@ export type Globals = {
 };
 
 export type HistorySnapshot = {
-  input: FrameInput;
   globals: Globals;
   evaluatedRuleDetails: EvaluatedRuleDetailsMap;
   stages: { [stageId: string]: Pick<Stage, "actors" | "variableValues"> };

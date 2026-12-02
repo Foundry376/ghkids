@@ -119,7 +119,13 @@ export default class StoreProvider extends React.Component<
         // Drop the transient sub-frame timeline used to animate the last tick.
         // Persisting it makes reopening a saved world replay that tick's
         // animation from frame zero on load.
-        world: { evaluatedTickFrames: u.constant([]), evaluatedSounds: u.constant([]) },
+        // Keys still waiting for a tick are what the player was pressing, not
+        // part of the game.
+        world: {
+          evaluatedTickFrames: u.constant([]),
+          evaluatedSounds: u.constant([]),
+          input: u.constant({ keys: {}, clicks: {} }),
+        },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any,
       this.state.editorStore.getState()

@@ -101,14 +101,28 @@ export default function worldReducer(
       );
     }
     case Types.INPUT_FOR_GAME_STATE: {
+      // New keys and clicks are added to the ones still waiting for the next
+      // tick, never swapped for them: a key tapped and let go just before
+      // another is pressed still gets its tick. Only tick() takes input away.
       const inputUpdates: { keys?: unknown; clicks?: unknown } = {};
       if (action.keys !== undefined) {
-        inputUpdates.keys = u.constant(action.keys);
+        inputUpdates.keys = action.keys;
       }
       if (action.clicks !== undefined) {
         inputUpdates.clicks = action.clicks;
       }
       return u({ input: inputUpdates }, state);
+    }
+    case Types.UPDATE_PLAYBACK_STATE: {
+      // Keys pressed while the game was stopped were for editing it (Delete,
+      // arrows, letters), not for playing, so the game starts with no input.
+      // The first tick puts back any key that's still held down.
+      const starting = action.values.running && !entireState.ui.playback.running;
+      const { keys, clicks } = state.input;
+      if (starting && (Object.keys(keys).length > 0 || Object.keys(clicks).length > 0)) {
+        return u({ input: u.constant({ keys: {}, clicks: {} }) }, state);
+      }
+      return state;
     }
     case Types.ADVANCE_GAME_STATE: {
       const { characters, characterZOrder } = entireState;

@@ -4,6 +4,7 @@ import { createStore, Dispatch, Store } from "redux";
 import { Characters, EditorState, RuleTreeEventItem, RuleTreeFlowItemFirst } from "../../types";
 import { Actions } from "../actions";
 import { advancePlaybackGameState, recordInputForGameState } from "../actions/stage-actions";
+import { updatePlaybackState } from "../actions/ui-actions";
 import { WORLDS } from "../constants/constants";
 import rootReducer from "../reducers";
 import InitialState from "../reducers/initial-state";
@@ -110,7 +111,7 @@ function xOf(store: Store<EditorState>) {
 // (the on-screen touch keys) declare their own.
 const KEYBOARD: KeySource = {};
 
-/** What the key handler does on keydown: record the hold, then sync the input. */
+/** What the key handler does on keydown: record the hold, then add it to the input. */
 function pressKey(store: Store<EditorState>, key: string, source: KeySource = KEYBOARD) {
   holdKeys(source, [key]);
   store.dispatch(recordInputForGameState(WORLDS.ROOT, { keys: heldKeysAsInput() }));
@@ -249,6 +250,21 @@ describe("held keys", () => {
       expect(xOf(store)).to.equal(3);
     });
 
+    it("still fires for a tap when another key is pressed before the tick", () => {
+      const store = makeEditorStore();
+      pressKey(store, RIGHT);
+      releaseKey(RIGHT);
+      pressKey(store, "ArrowUp");
+      releaseKey("ArrowUp");
+
+      tick(store);
+      expect(xOf(store)).to.equal(3);
+      expect(store.getState().world.globals.keypress.value.split(",")).to.have.members([
+        RIGHT,
+        "ArrowUp",
+      ]);
+    });
+
     it("moves while two keys are held at once", () => {
       const store = makeEditorStore();
       pressKey(store, RIGHT);
@@ -264,6 +280,43 @@ describe("held keys", () => {
       tick(store, 2);
       expect(xOf(store)).to.equal(4);
       expect(heldKeysAsInput()).to.deep.equal({ ArrowUp: true });
+    });
+  });
+
+  describe("when Play is pressed", () => {
+    function play(store: Store<EditorState>) {
+      store.dispatch(updatePlaybackState({ running: true, runningDirection: "forward" }));
+    }
+
+    it("forgets keys tapped while the game was stopped", () => {
+      const store = makeEditorStore();
+      pressKey(store, RIGHT); // e.g. nudging something while editing
+      releaseKey(RIGHT);
+
+      play(store);
+      expect(store.getState().world.input).to.deep.equal({ keys: {}, clicks: {} });
+      tick(store);
+      expect(xOf(store)).to.equal(2);
+    });
+
+    it("still moves for a key held down as play starts", () => {
+      const store = makeEditorStore();
+      pressKey(store, RIGHT);
+
+      play(store);
+      tick(store);
+      expect(xOf(store)).to.equal(3);
+    });
+
+    it("keeps a tap that arrives while already playing", () => {
+      const store = makeEditorStore();
+      play(store);
+      pressKey(store, RIGHT);
+      releaseKey(RIGHT);
+
+      play(store); // e.g. changing the speed re-sends running: true
+      tick(store);
+      expect(xOf(store)).to.equal(3);
     });
   });
 });

@@ -250,6 +250,13 @@ function useGlobalHeldKeys(worldId: string, playbackRunning: boolean) {
         return;
       }
 
+      // Keys typed into a dialog (like choosing the key for a rule) aren't
+      // game input. A pressed key now waits for the next tick, so letting one
+      // through here would make the game react to it later.
+      if (document.body.classList.contains("modal-open")) {
+        return;
+      }
+
       if (event.metaKey || event.ctrlKey || event.shiftKey) {
         return;
       }
@@ -274,21 +281,15 @@ function useGlobalHeldKeys(worldId: string, playbackRunning: boolean) {
     };
 
     const onDocumentKeyUp = (event: KeyboardEvent) => {
-      if (releaseKeys(source, [canonicalKey(event.key)])) {
-        // When playing, don't sync on keyup - let the key persist until tick() clears it.
-        // This ensures quick key taps are registered even if keyup happens before next tick.
-        // (The next tick won't put it back, because it's no longer held.)
-        // When stopped, sync immediately so Forward button sees current held state.
-        if (!playbackRunningRef.current) {
-          syncHeldKeys();
-        }
-      }
+      // Don't take the key out of the input - let it persist until the next
+      // tick (Play or Step Forward) consumes it, so a quick tap still counts
+      // even if the key is let go before that tick. The tick after won't put
+      // it back, because it's no longer held.
+      releaseKeys(source, [canonicalKey(event.key)]);
     };
 
     const onWindowBlur = () => {
-      if (releaseSource(source)) {
-        syncHeldKeys();
-      }
+      releaseSource(source);
     };
 
     document.addEventListener("keydown", onDocumentKeyDown);

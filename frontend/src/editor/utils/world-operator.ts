@@ -1075,15 +1075,15 @@ export default function WorldOperator(
       };
     }
 
+    // Input is left out on purpose: it's what the player is pressing now, not
+    // part of the game's state, so stepping back must not bring old keys back.
     const beforeSnapshot: HistorySnapshot = {
-      input: previousWorld.input,
       globals: previousWorld.globals,
       evaluatedRuleDetails: previousWorld.evaluatedRuleDetails,
       stages: beforeStages,
     };
 
     const afterSnapshot: HistorySnapshot = {
-      input: options.clearInput ? { keys: {}, clicks: {} } : previousWorld.input,
       globals,
       evaluatedRuleDetails,
       stages: afterStages,
@@ -1142,7 +1142,6 @@ export default function WorldOperator(
     // Reconstruct the previous state by applying the reverse diff to the current state.
     const currentStage = getCurrentStageForWorld(previousWorld)!;
     const currentSnapshot: HistorySnapshot = {
-      input: previousWorld.input,
       globals: previousWorld.globals,
       evaluatedRuleDetails: previousWorld.evaluatedRuleDetails,
       stages: {
@@ -1161,7 +1160,6 @@ export default function WorldOperator(
 
     return u(
       {
-        input: u.constant(previousSnapshot.input),
         globals: u.constant(previousSnapshot.globals),
         stages: {
           [stageKey]: {
