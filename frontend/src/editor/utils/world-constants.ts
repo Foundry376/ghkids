@@ -16,3 +16,6 @@ export const CONTAINER_TYPES = {
  * and an unbounded count blocks the tab for the whole tick.
  */
 export const MAX_LOOP_ITERATIONS = 1000;
+
+/** How many ticks the rewind and step back buttons can undo. */
+export const MAX_HISTORY_LENGTH = 500;

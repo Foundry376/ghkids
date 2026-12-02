@@ -17,11 +17,10 @@ import { updateRecordingActions } from "../../../actions/recording-actions";
 import { changeActors } from "../../../actions/stage-actions";
 import { selectToolId } from "../../../actions/ui-actions";
 import { TOOLS } from "../../../constants/constants";
-import { ruleValueFromDragPayload } from "../../../utils/stage-helpers";
+import { ruleValueFromDragPayload, transformValueForOperation } from "../../../utils/stage-helpers";
 import { playSound } from "../../../utils/sound-player";
 import { deepClone } from "../../../utils/utils";
 import { TransformEditorModal } from "../../inspector/transform-editor";
-import { RELATIVE_TRANSFORMS } from "../../inspector/transform-lookup";
 import { ActorDeltaCanvas } from "./actor-delta-canvas";
 import { ActorOffsetCanvas } from "./actor-offset-canvas";
 import { ActorBlock, VariableBlock, VariableRuleValue } from "./blocks";
@@ -223,16 +222,18 @@ export const RecordingActions = (props: { characters: Characters; recording: Rec
                   return;
                 }
                 let value: RuleValue = a.value;
-                if (a.value && "constant" in a.value) {
-                  const v = a.value.constant;
-                  if (operation === "add") {
-                    const table = RELATIVE_TRANSFORMS[actor.transform ?? "0"];
-                    value = { constant: Object.entries(table).find((p) => p[0] === v)![1] };
-                  }
-                  if (operation === "set") {
-                    const table = RELATIVE_TRANSFORMS[actor.transform ?? "0"];
-                    value = { constant: Object.entries(table).find((p) => p[1] === v)![0] };
-                  }
+                if (
+                  a.value &&
+                  "constant" in a.value &&
+                  (operation === "add" || operation === "set")
+                ) {
+                  value = {
+                    constant: transformValueForOperation(
+                      actor.transform,
+                      a.value.constant,
+                      operation,
+                    ),
+                  };
                 }
                 onChange({ ...a, operation, value });
               }}

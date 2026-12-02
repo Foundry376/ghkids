@@ -14,11 +14,14 @@ import VideosContainer from "./components/modal-videos/container";
 import { StageImagesLoader } from "./components/stage/stage-images-loader";
 
 import { useEditorSelector } from "../hooks/redux";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { StampCursorSupport } from "./components/cursor-support";
 import "./styles/editor.scss";
 
 const RootEditor = () => {
   const selectedToolId = useEditorSelector((state) => state.ui.selectedToolId);
+  // Follow the name in the store, so renaming the game renames the tab too.
+  usePageTitle(useEditorSelector((state) => state.world.metadata.name));
 
   return (
     <div className={`editor tool-${selectedToolId}`}>
