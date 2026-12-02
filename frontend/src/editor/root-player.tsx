@@ -27,8 +27,14 @@ export const RootPlayer = ({
 }: RootPlayerProps) => {
   const editorStore = useMemo(() => {
     const migrated = applyDataMigrations(gameWorld);
-    const { world, characters, characterZOrder } = migrated.data;
-    const state = u({ world, characters, characterZOrder }, initialState) as EditorState;
+    const { world, characters, characterZOrder, ui } = migrated.data;
+    // Play at the speed the author left the game on in the editor: a game
+    // tuned to Fast plays wrong at Normal.
+    const speed = ui?.playback?.speed ?? initialState.ui.playback.speed;
+    const state = u(
+      { world, characters, characterZOrder, ui: { playback: { speed } } },
+      initialState,
+    ) as EditorState;
     const editorStore = configureStore(state);
     window.editorStore = editorStore;
     return editorStore;

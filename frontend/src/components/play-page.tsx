@@ -65,7 +65,7 @@ const PlayPage: React.FC = () => {
     wasFullscreenRef.current = isFullscreen;
     if (leftFullscreen && immersive && !enteringFullscreenRef.current) {
       if (editorStoreRef.current) {
-        editorStoreRef.current.dispatch(updatePlaybackState({ speed: 500, running: false }));
+        editorStoreRef.current.dispatch(updatePlaybackState({ running: false }));
       }
       setImmersive(false);
     }
@@ -73,7 +73,7 @@ const PlayPage: React.FC = () => {
 
   const startPlayback = useCallback(() => {
     if (editorStoreRef.current) {
-      editorStoreRef.current.dispatch(updatePlaybackState({ speed: 500, running: true }));
+      editorStoreRef.current.dispatch(updatePlaybackState({ running: true }));
     }
   }, []);
 
@@ -126,7 +126,7 @@ const PlayPage: React.FC = () => {
   const onExitImmersive = useCallback(() => {
     // Stop playback
     if (editorStoreRef.current) {
-      editorStoreRef.current.dispatch(updatePlaybackState({ speed: 500, running: false }));
+      editorStoreRef.current.dispatch(updatePlaybackState({ running: false }));
     }
     exitFullscreen();
     setImmersive(false);
