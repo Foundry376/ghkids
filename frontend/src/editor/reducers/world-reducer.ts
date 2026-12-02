@@ -113,6 +113,17 @@ export default function worldReducer(
       }
       return u({ input: inputUpdates }, state);
     }
+    case Types.UPDATE_PLAYBACK_STATE: {
+      // Keys pressed while the game was stopped were for editing it (Delete,
+      // arrows, letters), not for playing, so the game starts with no input.
+      // The first tick puts back any key that's still held down.
+      const starting = action.values.running && !entireState.ui.playback.running;
+      const { keys, clicks } = state.input;
+      if (starting && (Object.keys(keys).length > 0 || Object.keys(clicks).length > 0)) {
+        return u({ input: u.constant({ keys: {}, clicks: {} }) }, state);
+      }
+      return state;
+    }
     case Types.ADVANCE_GAME_STATE: {
       const { characters, characterZOrder } = entireState;
       return WorldOperator(state, characters, characterZOrder).tick({
