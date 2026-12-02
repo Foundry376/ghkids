@@ -136,6 +136,34 @@ html {
     }
   }
 
+  // A condition's variable, and the range it rolls from if it's random. Shared
+  // by the recording panel and the conditions shown in the Rules list.
+  .condition-variable {
+    display: flex;
+    align-items: center;
+  }
+  // The range a random variable rolls from, after its name: "🎲 0–10". The die
+  // says what the numbers are for, for kids who haven't seen a range.
+  // The die is the pill's left edge rather than sitting inside it, so
+  // it can be bigger than the pill: the gray comes out of its right side.
+  .condition-random-range {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 4px 0 8px;
+    padding: 1px 8px 1px 0;
+    border-radius: 0 10px 10px 0;
+    background: rgba(0, 0, 0, 0.08);
+    font-size: 0.85em;
+    color: #555;
+    white-space: nowrap;
+  }
+  .condition-random-range-die {
+    font-size: 1.9em;
+    line-height: 1;
+    margin: -0.2em 3px -0.2em 0;
+    filter: drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.9));
+  }
+
   .rule-state-circle {
     flex-shrink: 0;
     position: relative;
@@ -585,31 +613,6 @@ html {
         .variable-value-input {
           margin-right: 6px;
           width: 50px;
-        }
-        .condition-variable {
-          display: flex;
-          align-items: center;
-        }
-        // The range a random variable rolls from, after its name: "🎲 0–10". The die
-        // says what the numbers are for, for kids who haven't seen a range.
-        // The die is the pill's left edge rather than sitting inside it, so
-        // it can be bigger than the pill: the gray comes out of its right side.
-        .condition-random-range {
-          display: inline-flex;
-          align-items: center;
-          margin: 0 4px 0 8px;
-          padding: 1px 8px 1px 0;
-          border-radius: 0 10px 10px 0;
-          background: rgba(0, 0, 0, 0.08);
-          font-size: 0.85em;
-          color: #555;
-          white-space: nowrap;
-        }
-        .condition-random-range-die {
-          font-size: 1.9em;
-          line-height: 1;
-          margin: -0.2em 3px -0.2em 0;
-          filter: drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.9));
         }
         .condition-remove {
           padding: 4px;
