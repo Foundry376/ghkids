@@ -993,6 +993,14 @@ export const Stage = ({
       mousemove: (e) => {
         onMouseMove.current?.(e);
       },
+      // Pressing on an actor can start a native drag, and the browser never
+      // sends the mouseup for it. End the press here, or the next mouseup
+      // anywhere (like letting go of the don't-care tool's button) runs this
+      // stage's mouseup and switches the tool that was just picked back off.
+      dragstart: () => {
+        removeListeners();
+        mouse.current = { isDown: false, visited: {}, lastPosition: null };
+      },
     });
     mouse.current = { isDown: true, visited: {}, lastPosition: null };
 
