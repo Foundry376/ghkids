@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import { EditorState } from "../../types";
 import { recordInputForGameState } from "../actions/stage-actions";
-import { selectStageId } from "../actions/ui-actions";
+import { selectStageId, updateTutorialState } from "../actions/ui-actions";
 import { setStageVariableValue } from "../actions/world-actions";
 import { SELECT_TOOL_ID } from "../constants/action-types";
 import { TOOLS, WORLDS } from "../constants/constants";
@@ -39,6 +39,12 @@ describe("hasSavedContentChanged", () => {
 
   it("notices a change to the world's globals", () => {
     const next = reduce(initialState, selectStageId(WORLDS.ROOT, "stage:other"));
+    expect(hasSavedContentChanged(initialState, next)).to.equal(true);
+  });
+
+  it("notices progress through a lesson's steps", () => {
+    const next = reduce(initialState, updateTutorialState({ stepIndex: 1 }));
+    expect(next.ui.tutorial.stepIndex).to.equal(1);
     expect(hasSavedContentChanged(initialState, next)).to.equal(true);
   });
 

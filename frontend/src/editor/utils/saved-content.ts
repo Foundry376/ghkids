@@ -5,14 +5,20 @@ import { EditorState } from "../../types";
  * or the world - rather than only what the editor is showing (the selected
  * tool or character, an open modal, a recording in progress, the keys held
  * down while the game is stopped). Only the former makes the game "unsaved":
- * picking a character in the library shouldn't write a draft.
+ * picking a character in the library shouldn't write a draft. The one part
+ * of the editor's state that is saved and picked up again on open is lesson
+ * progress (ui.tutorial), so moving through a lesson's steps counts too.
  *
  * The world reducer rebuilds the world object (and its stages map) on every
  * action, so compare what's inside: everything but the stages by identity,
  * and the stages one by one.
  */
 export function hasSavedContentChanged(prev: EditorState, next: EditorState): boolean {
-  if (prev.characters !== next.characters || prev.characterZOrder !== next.characterZOrder) {
+  if (
+    prev.characters !== next.characters ||
+    prev.characterZOrder !== next.characterZOrder ||
+    prev.ui.tutorial !== next.ui.tutorial
+  ) {
     return true;
   }
   if (prev.world === next.world) {
