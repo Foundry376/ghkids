@@ -79,6 +79,7 @@ describe("makeRequest", () => {
       );
       expect(error.message).to.equal("Request failed (502)");
       expect(error.statusCode).to.equal(502);
+      expect(error.hasServerMessage).to.equal(false);
     }
   });
 
@@ -89,6 +90,7 @@ describe("makeRequest", () => {
 
     expect(error.message).to.equal("Nope.");
     expect(error.statusCode).to.equal(401);
+    expect(error.hasServerMessage).to.equal(true);
     expect(alerts).to.deep.equal([]);
     expect(isSignInRequired()).to.equal(false);
   });

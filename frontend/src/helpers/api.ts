@@ -108,10 +108,11 @@ export async function makeRequest<T>(
     }
 
     if (responseJSON?.error || !resp.ok) {
-      // statusCode lets callers tell "not found" from other failures.
+      // statusCode lets callers tell "not found" from other failures, and
+      // hasServerMessage tells the API's own words from a stand-in.
       throw Object.assign(
         new Error(responseJSON?.message || resp.statusText || `Request failed (${resp.status})`),
-        { statusCode: resp.status },
+        { statusCode: resp.status, hasServerMessage: !!responseJSON?.message },
       );
     }
 

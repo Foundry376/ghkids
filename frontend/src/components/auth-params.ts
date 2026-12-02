@@ -47,8 +47,17 @@ export function friendlyErrorMessage(err: unknown) {
   ) {
     return "We couldn't reach Codako. Check your internet connection and try again.";
   }
-  // A reply that wasn't JSON: the server is down or mid-deploy.
-  if (err instanceof SyntaxError) {
+  // A reply that wasn't JSON, or a server error the API didn't explain (an
+  // error page from the proxy in front of it): the server is down or
+  // mid-deploy.
+  const { statusCode, hasServerMessage } = err as {
+    statusCode?: number;
+    hasServerMessage?: boolean;
+  };
+  if (
+    err instanceof SyntaxError ||
+    (statusCode !== undefined && statusCode >= 500 && !hasServerMessage)
+  ) {
     return "Something went wrong on Codako's end. Please try again in a minute.";
   }
   return message;
