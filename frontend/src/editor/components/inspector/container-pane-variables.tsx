@@ -370,8 +370,9 @@ export const ContainerPaneVariables = ({
   const selectedActors = useEditorSelector((state) => state.ui.selectedActors);
   const recording = useEditorSelector((state) => state.recording);
   const isRecording = !!recording.characterId;
-  // During recording, Level edits should land on the after world so they
-  // become rule actions; otherwise they edit the live game state directly.
+  // During recording, Level and World value edits should land on the after
+  // world so they become rule actions; otherwise they edit the live game
+  // state directly.
   const levelTargetWorld = isRecording ? recording.afterWorld : world;
   const levelTargetStage = getCurrentStageForWorld(levelTargetWorld);
   const [pendingDelete, setPendingDelete] = useState<PendingDeleteState>(null);
@@ -438,6 +439,10 @@ export const ContainerPaneVariables = ({
 
   const _onChangeGlobalDefinition = (globalId: string, changes: DeepPartial<Global>) => {
     dispatch(upsertGlobal(world.id, globalId, changes));
+  };
+
+  const _onChangeGlobalValue = (globalId: string, value: string | undefined) => {
+    dispatch(upsertGlobal(levelTargetWorld.id, globalId, { value }));
   };
 
   const _onClickGlobal = (globalId: string, event: React.MouseEvent) => {
@@ -574,11 +579,11 @@ export const ContainerPaneVariables = ({
             readonly={readonly}
             key={definition.id}
             definition={definition}
-            value={definition.value || ""}
+            value={levelTargetWorld.globals[definition.id]?.value || ""}
             onClick={_onClickGlobal}
             onChangeDefinition={_onChangeGlobalDefinition}
-            onChangeValue={(id, value) => _onChangeGlobalDefinition(id, { value })}
-            onBlurValue={(id, value) => _onChangeGlobalDefinition(id, { value })}
+            onChangeValue={_onChangeGlobalValue}
+            onBlurValue={_onChangeGlobalValue}
           />
         ))}
       </div>
