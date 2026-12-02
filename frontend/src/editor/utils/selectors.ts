@@ -1,6 +1,6 @@
 import u from "updeep";
 
-import { EditorState, Stage, World } from "../../types";
+import { Actor, EditorState, Stage, World } from "../../types";
 import InitialStage from "../reducers/initial-state-stage";
 
 export function getStages(state: EditorState) {
@@ -82,4 +82,24 @@ export function withSavedStageSelected(
     return withStageSelected(state, savedStageId);
   }
   return withStartStageSelected(state);
+}
+
+/**
+ * The world the selected actors are in: the game itself, or the before or after
+ * picture of the rule being recorded.
+ */
+export function getSelectedActorsWorld(state: EditorState) {
+  const worldId = state.ui.selectedActors?.worldId;
+  const { beforeWorld, afterWorld } = state.recording;
+  return [beforeWorld, afterWorld].find((w) => w.id === worldId) ?? state.world;
+}
+
+/** The selected actors, in the order they were selected. */
+export function getSelectedActors(state: EditorState): Actor[] {
+  const selection = state.ui.selectedActors;
+  if (!selection) {
+    return [];
+  }
+  const stage = getSelectedActorsWorld(state).stages[selection.stageId];
+  return selection.actorIds.map((id) => stage?.actors[id]).filter((a): a is Actor => !!a);
 }

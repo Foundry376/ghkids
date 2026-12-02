@@ -30,6 +30,7 @@ import { Character } from "../../types";
 import { useDraggableContainer } from "../../hooks/useDraggableContainer";
 import { useEditorSelector } from "../../hooks/redux";
 import { defaultAppearanceId } from "../utils/character-helpers";
+import { getSelectedActors } from "../utils/selectors";
 import { spriteDragOffsetForTileGrab } from "../utils/stage-helpers";
 import { makeId } from "../utils/utils";
 import Sprite, { DEFAULT_APPEARANCE_INFO } from "./sprites/sprite";
@@ -142,6 +143,11 @@ export const Library: React.FC = () => {
   const characterZOrder = useEditorSelector((s) => s.characterZOrder);
   const ui = useEditorSelector((s) => s.ui);
   const recordingActorId = useEditorSelector((s) => s.recording.actorId);
+  // The appearance shown by the selected actor, when it's the selected character.
+  const selectedActorAppearanceId = useEditorSelector((s) => {
+    const actor = getSelectedActors(s)[0];
+    return actor?.characterId === s.ui.selectedCharacterId ? actor.appearance : null;
+  });
 
   const [characterDropdownOpen, setCharacterDropdownOpen] = useState(false);
 
@@ -263,6 +269,7 @@ export const Library: React.FC = () => {
             appearance={appearanceId}
             dragType="appearance"
             label={character.spritesheet.appearanceNames[appearanceId]}
+            selected={appearanceId === selectedActorAppearanceId}
             labelEditable={ui.selectedToolId === TOOLS.POINTER}
             onDoubleClick={() => dispatch(paintCharacterAppearance(character.id, appearanceId))}
             onClick={(event) => onClickAppearance(event, character.id, appearanceId)}
@@ -298,14 +305,18 @@ export const Library: React.FC = () => {
     const character = ui.selectedCharacterId ? characters[ui.selectedCharacterId] : null;
     if (!character) return;
 
+    // Start from the appearance the selected actor is showing, so the next frame
+    // of an animation begins as a copy of the frame before it.
     const { spritesheet } = character;
-    const appearance = spritesheet.appearances[defaultAppearanceId(spritesheet)];
+    const appearance =
+      (selectedActorAppearanceId && spritesheet.appearances[selectedActorAppearanceId]) ||
+      spritesheet.appearances[defaultAppearanceId(spritesheet)];
 
     const newAppearanceId = makeId("appearance");
     const newAppearanceData = appearance ? appearance[0] : null;
     dispatch(createCharacterAppearance(character.id, newAppearanceId, newAppearanceData));
     dispatch(paintCharacterAppearance(character.id, newAppearanceId));
-  }, [ui.selectedCharacterId, characters, dispatch]);
+  }, [ui.selectedCharacterId, characters, selectedActorAppearanceId, dispatch]);
 
   const toggleCharacterDropdown = useCallback(() => {
     setCharacterDropdownOpen(!characterDropdownOpen);
