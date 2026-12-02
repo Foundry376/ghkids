@@ -232,6 +232,11 @@ export function actorFilledPoints(actor: Actor, characters: Characters) {
       }
     }
   }
+  if (results.length === 0) {
+    // Blank appearances saved before they kept a filled square still sit on
+    // the actor's own square, so rules and clicks can find the actor.
+    return [{ x, y }];
+  }
   return results;
 }
 

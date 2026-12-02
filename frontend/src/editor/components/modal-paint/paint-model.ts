@@ -12,6 +12,7 @@ import {
 } from "./helpers";
 import { ColorOptions } from "./pixel-color-picker";
 import { removeEdgeBackground } from "./remove-background";
+import { getSaveFrame } from "./save-frame";
 import * as Tools from "./tools";
 import { PixelImageData, PixelInteraction } from "./types";
 
@@ -157,7 +158,20 @@ export class PaintModel {
       visibleVariables: {},
     };
 
-    getImageDataFromDataURL(frameDataURL, {}, (imageData) => {
+    // Blank appearances used to be saved with a negative size and a huge empty
+    // image. Open those as a single empty square so they can be drawn on again.
+    const info = appearanceInfo?.[appearanceId];
+    const savedBlankByMistake = !!info && (info.width < 1 || info.height < 1);
+
+    getImageDataFromDataURL(frameDataURL, {}, (loadedImageData) => {
+      const imageData = savedBlankByMistake
+        ? getImageDataWithNewFrame(loadedImageData, {
+            width: 40,
+            height: 40,
+            offsetX: 0,
+            offsetY: 0,
+          })!
+        : loadedImageData;
       CreatePixelImageData.call(imageData as PixelImageData);
       this.state = {
         ...INITIAL_STATE,
@@ -720,45 +734,26 @@ export class PaintModel {
     if (!flattened) return null;
 
     // Trim inwards from all sides if entire row/column of tiles is empty
-    const filledSquares = getFilledSquares(flattened);
-    const filledTiles = Object.keys(filledSquares).map((str) => str.split(","));
-    const minXFilled = filledTiles.reduce((min, [x]) => Math.min(min, Number(x)), 100);
-    const minYFilled = filledTiles.reduce((min, [, y]) => Math.min(min, Number(y)), 100);
-    const maxXFilled = filledTiles.reduce((max, [x]) => Math.max(max, Number(x)), 0);
-    const maxYFilled = filledTiles.reduce((max, [, y]) => Math.max(max, Number(y)), 0);
-
-    const trimmedWidth = maxXFilled - minXFilled + 1;
-    const trimmedHeight = maxYFilled - minYFilled + 1;
+    const frame = getSaveFrame(getFilledSquares(flattened), this.state.anchorSquare, {
+      width: Math.ceil(flattened.width / 40),
+      height: Math.ceil(flattened.height / 40),
+    });
 
     const trimmed = getImageDataWithNewFrame(flattened, {
-      width: trimmedWidth * 40,
-      height: trimmedHeight * 40,
-      offsetX: -minXFilled * 40,
-      offsetY: -minYFilled * 40,
+      width: frame.width * 40,
+      height: frame.height * 40,
+      offsetX: -frame.minX * 40,
+      offsetY: -frame.minY * 40,
     });
 
     if (!trimmed) return null;
 
-    // Adjust anchor position relative to trimmed image bounds
-    // and clamp to ensure it's within the trimmed image area
-    const adjustedAnchor: Point = {
-      x: Math.max(0, Math.min(trimmedWidth - 1, this.state.anchorSquare.x - minXFilled)),
-      y: Math.max(0, Math.min(trimmedHeight - 1, this.state.anchorSquare.y - minYFilled)),
-    };
-
-    // Adjust filled squares map to be relative to trimmed image
-    const adjustedFilled: Record<string, boolean> = {};
-    for (const key of Object.keys(filledSquares)) {
-      const [x, y] = key.split(",").map(Number);
-      adjustedFilled[`${x - minXFilled},${y - minYFilled}`] = true;
-    }
-
     return {
       imageDataURL: getDataURLFromImageData(trimmed)!,
-      anchorSquare: adjustedAnchor,
-      filled: adjustedFilled,
-      width: trimmedWidth,
-      height: trimmedHeight,
+      anchorSquare: frame.anchor,
+      filled: frame.filled,
+      width: frame.width,
+      height: frame.height,
       variableOverlay: {
         showVariables: this.state.showVariables,
         visibleVariables: this.state.visibleVariables,

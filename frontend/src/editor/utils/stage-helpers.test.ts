@@ -1020,6 +1020,20 @@ describe("stage-helpers", () => {
       });
     });
 
+    describe("blank appearance saved with no filled squares", () => {
+      const characters = makeCharacter({
+        width: -99,
+        height: -99,
+        anchor: { x: 0, y: 0 },
+        filled: {},
+      });
+
+      it("should still fill the square at the actor position", () => {
+        const actor = makeActor(6, 11);
+        expect(actorFilledPoints(actor, characters)).to.deep.equal([{ x: 6, y: 11 }]);
+      });
+    });
+
     describe("missing appearance info", () => {
       const characters: Characters = {
         char1: {
