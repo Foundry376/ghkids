@@ -270,9 +270,15 @@ export const RecordingActions = (props: { characters: Characters; recording: Rec
               onChange={(target) => onChange(ruleActionForVariable(target, a))}
             />
             to
-            <code>
-              {beforeWorld.stages[a.value.constant] && beforeWorld.stages[a.value.constant].name}
-            </code>
+            <FreeformConditionValue
+              value={a.value}
+              world={beforeWorld}
+              actors={afterStage.actors}
+              characters={characters}
+              onChange={(value) => onChange({ ...a, value })}
+              impliedDatatype={{ type: "stage" }}
+              comparator="="
+            />
           </>
         );
       }
