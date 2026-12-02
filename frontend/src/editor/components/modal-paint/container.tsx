@@ -67,14 +67,22 @@ const PaintContainer: React.FC = () => {
   const [, forceUpdate] = useReducer((x) => x + 1, 0);
   useEffect(() => model.subscribe(forceUpdate), [model]);
 
-  // Load character data when it changes
+  // Load the saved picture when a different appearance is opened or its saved
+  // picture changes. Other changes to the character (like renaming the
+  // appearance in the title field) must not reload it over unsaved drawing.
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  const hasCharacter = !!character;
+  const savedFrame = appearanceId
+    ? character?.spritesheet.appearances[appearanceId]?.[0]
+    : undefined;
   useEffect(() => {
-    if (character && appearanceId) {
-      model.loadFromCharacter(character, appearanceId);
+    if (characterRef.current && appearanceId) {
+      model.loadFromCharacter(characterRef.current, appearanceId);
     } else {
       model.reset();
     }
-  }, [character, appearanceId, model]);
+  }, [hasCharacter, characterId, appearanceId, savedFrame, model]);
 
   // Clipboard event handlers - only active while the paint modal is open
   useEffect(() => {
