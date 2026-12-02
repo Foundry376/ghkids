@@ -864,7 +864,7 @@ html {
     flex-shrink: 0;
     // A fixed height, so selecting a character with more or fewer appearances
     // doesn't resize the stage above. Extra rows scroll inside the item grid.
-    height: 170px;
+    height: 160px;
 
     .panel {
       display: flex;
