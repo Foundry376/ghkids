@@ -3,7 +3,7 @@ import u from "updeep";
 import { EditorState, Stage } from "../../types";
 import initialState from "../reducers/initial-state";
 import InitialStage from "../reducers/initial-state-stage";
-import { getStartStageId, withStartStageSelected } from "./selectors";
+import { getStartStageId, withSavedStageSelected, withStartStageSelected } from "./selectors";
 
 const stage = (id: string, name: string, order = 0): Stage => ({
   ...InitialStage,
@@ -64,5 +64,22 @@ describe("withStartStageSelected", () => {
 
   it("leaves a game already on its first level alone", () => {
     expect(withStartStageSelected(initialState)).to.equal(initialState);
+  });
+});
+
+describe("withSavedStageSelected", () => {
+  const withLevel2 = u(
+    { world: { stages: { "stage:b1ec381f": stage("stage:b1ec381f", "Level 2") } } },
+    initialState,
+  ) as EditorState;
+
+  it("reopens the editor on the level the game was saved on", () => {
+    const opened = withSavedStageSelected(withLevel2, "stage:b1ec381f");
+    expect(opened.world.globals.selectedStageId.value).to.equal("stage:b1ec381f");
+  });
+
+  it("opens on the first level if the saved level is gone", () => {
+    const opened = withSavedStageSelected(withLevel2, "stage:deleted");
+    expect(opened.world.globals.selectedStageId.value).to.equal(InitialStage.id);
   });
 });

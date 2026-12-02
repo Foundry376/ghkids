@@ -48,20 +48,38 @@ export function getCurrentStageForWorld(world: Pick<World, "stages" | "globals">
 }
 
 /**
- * The level a game starts on when it's opened, to edit or to play: its first
- * level. Current Level is saved with the rest of the world, so without this a
- * game saved while its author was looking at Level 2 would start there. The
- * first level is the one the editor lists first.
+ * The level a game starts on when it's played: its first level. Current Level
+ * is saved with the rest of the world, so without this a game saved while its
+ * author was looking at Level 2 would start there. The first level is the one
+ * the editor lists first.
  */
 export function getStartStageId(world: Pick<World, "stages">): string | null {
   return getStagesListForWorld(world)[0]?.id ?? null;
 }
 
-/** Open the game on its first level. See getStartStageId. */
-export function withStartStageSelected(state: EditorState): EditorState {
-  const startStageId = getStartStageId(state.world);
-  if (!startStageId || state.world.globals.selectedStageId?.value === startStageId) {
+function withStageSelected(state: EditorState, stageId: string): EditorState {
+  if (state.world.globals.selectedStageId?.value === stageId) {
     return state;
   }
-  return u({ world: { globals: { selectedStageId: { value: startStageId } } } }, state) as EditorState;
+  return u({ world: { globals: { selectedStageId: { value: stageId } } } }, state) as EditorState;
+}
+
+/** Open the game on its first level, as the player does. See getStartStageId. */
+export function withStartStageSelected(state: EditorState): EditorState {
+  const startStageId = getStartStageId(state.world);
+  return startStageId ? withStageSelected(state, startStageId) : state;
+}
+
+/**
+ * Open the game in the editor on the level it was saved on, so the author picks
+ * up where they left off. Falls back to the first level if that level is gone.
+ */
+export function withSavedStageSelected(
+  state: EditorState,
+  savedStageId: string | undefined,
+): EditorState {
+  if (savedStageId && state.world.stages[savedStageId]) {
+    return withStageSelected(state, savedStageId);
+  }
+  return withStartStageSelected(state);
 }
