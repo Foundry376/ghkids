@@ -9,6 +9,7 @@ import configureStore from "./store/configureStore";
 import { hasSavedContentChanged } from "./utils/saved-content";
 import { getCurrentStage, withSavedStageSelected } from "./utils/selectors";
 import { getStageScreenshot } from "./utils/stage-helpers";
+import { rewindWorldToStart } from "./utils/world-operator";
 
 declare global {
   interface Window {
@@ -110,25 +111,29 @@ export default class StoreProvider extends React.Component<
   };
 
   getWorldSaveData = (): WorldSaveData => {
+    const state = this.state.editorStore.getState();
+    // Save the game as it was laid out before it was played, not wherever
+    // playing it left things. Editing clears the history, so this is the
+    // layout as of the last edit. The editor itself stays where it is.
+    const world = rewindWorldToStart(state.world, state.characters);
     const savedState = u(
       {
         undoStack: u.constant([]),
         redoStack: u.constant([]),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        stages: (u as any).map({ history: u.constant([]) }),
         // Drop the transient sub-frame timeline used to animate the last tick.
         // Persisting it makes reopening a saved world replay that tick's
         // animation from frame zero on load.
         // Keys still waiting for a tick are what the player was pressing, not
         // part of the game.
-        world: {
-          evaluatedTickFrames: u.constant([]),
-          evaluatedSounds: u.constant([]),
-          input: u.constant({ keys: {}, clicks: {} }),
-        },
+        world: u.constant({
+          ...world,
+          evaluatedTickFrames: [],
+          evaluatedSounds: [],
+          input: { keys: {}, clicks: {} },
+        }),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any,
-      this.state.editorStore.getState()
+      state
     ) as EditorState;
 
     const currentStage = getCurrentStage(savedState);

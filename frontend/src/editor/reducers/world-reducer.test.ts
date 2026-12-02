@@ -4,11 +4,23 @@ import { EditorState, World, WorldMinimal } from "../../types";
 import {
   createStageVariable,
   setStageVariableValue,
+  upsertGlobal,
   upsertStageVariable,
 } from "../actions/world-actions";
 import { CREATE_STAGE } from "../constants/action-types";
 import { WORLDS } from "../constants/constants";
+import {
+  makeActor,
+  makeCharacter,
+  makeEventGroup,
+  makeGlobals,
+  makeRule,
+  makeStage,
+  makeWorld,
+  runSimulation,
+} from "../utils/__tests__/test-fixtures";
 import { makeId } from "../utils/utils";
+import { rewindWorldToStart } from "../utils/world-operator";
 import initialState from "./initial-state";
 import worldReducer from "./world-reducer";
 
@@ -104,5 +116,73 @@ describe("worldReducer stage-variable invariant", () => {
       next = reduce(next, setStageVariableValue(WORLDS.ROOT, stageId, "wrapX", undefined));
       expect(next.stages[stageId].variableValues.wrapX).to.equal("false");
     });
+  });
+});
+
+describe("worldReducer edits after playing", () => {
+  // Every tick, a rule adds 1 to Score and to the level's Lives.
+  const characters = {
+    "char-1": makeCharacter({
+      id: "char-1",
+      rules: [
+        makeEventGroup({
+          id: "idle",
+          event: "idle",
+          rules: [
+            makeRule({
+              id: "count",
+              mainActorId: "rule-actor",
+              actors: { "rule-actor": makeActor({ id: "rule-actor", characterId: "char-1" }) },
+              actions: [
+                { type: "global", global: "score", operation: "add", value: { constant: "1" } },
+                {
+                  type: "stageVariable",
+                  stageVariable: "lives",
+                  operation: "add",
+                  value: { constant: "1" },
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    }),
+  };
+  const stage = makeStage({
+    id: "stage-1",
+    actors: { a1: makeActor({ id: "a1", characterId: "char-1", position: { x: 1, y: 1 } }) },
+    variableValues: { lives: "0" },
+  });
+  const world: World = {
+    ...makeWorld({
+      stage,
+      globals: makeGlobals({ score: { id: "score", name: "Score", value: "0" } }),
+    }),
+    stageVariables: {
+      ...makeWorld({ stage }).stageVariables,
+      lives: { id: "lives", name: "Lives" },
+    },
+  };
+
+  // Saving rewinds to the start, so an edit has to survive a rewind.
+  const saved = (next: WorldMinimal) =>
+    rewindWorldToStart(next as World, characters as EditorState["characters"]);
+
+  it("keeps a global's value typed in after playing", () => {
+    const played = runSimulation(world, characters, 3);
+    expect(played.globals.score.value).to.equal("3");
+
+    const edited = reduce(played, upsertGlobal(WORLDS.ROOT, "score", { value: "10" }));
+    expect((edited as World).history).to.deep.equal([]);
+    expect(saved(edited).globals.score.value).to.equal("10");
+  });
+
+  it("keeps a level variable's value typed in after playing", () => {
+    const played = runSimulation(world, characters, 3);
+    expect(played.stages["stage-1"].variableValues.lives).to.equal("3");
+
+    const edited = reduce(played, setStageVariableValue(WORLDS.ROOT, "stage-1", "lives", "9"));
+    expect((edited as World).history).to.deep.equal([]);
+    expect(saved(edited).stages["stage-1"].variableValues.lives).to.equal("9");
   });
 });

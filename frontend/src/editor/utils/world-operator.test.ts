@@ -12,6 +12,7 @@ import {
   runScenario,
   runSimulation,
 } from "./__tests__/test-fixtures";
+import { DOOR_VARIABLE_IDS } from "./door-constants";
 import { getCurrentStageForWorld } from "./selectors";
 import WorldOperator, { rewindWorldToStart } from "./world-operator";
 import {
@@ -373,6 +374,113 @@ describe("world-operator integration", () => {
       const result = runSimulation(world, pileCharacters, 1);
       expect(result.stages["stage-1"].actors.a.position).to.deep.equal({ x: 1, y: 4 });
       expect(result.stages["stage-1"].actors.b.position).to.deep.equal({ x: 1, y: 5 });
+    });
+  });
+
+  describe("rewinding", () => {
+    // A rule on level 1 that moves its actor and switches to level 2, like
+    // reaching the goal and winning.
+    const rule = makeRule({
+      id: "win",
+      mainActorId: "rule-actor",
+      actors: { "rule-actor": makeActor({ id: "rule-actor", characterId: "char-1" }) },
+      actions: [
+        { type: "move", actorId: "rule-actor", delta: { x: 1, y: 0 } },
+        {
+          type: "global",
+          global: "selectedStageId",
+          operation: "set",
+          value: { constant: "level-2" },
+        },
+      ],
+    });
+    const characters = {
+      "char-1": makeCharacter({
+        id: "char-1",
+        rules: [makeEventGroup({ id: "idle", event: "idle", rules: [rule] })],
+      }),
+    };
+    const level1 = makeStage({
+      id: "level-1",
+      actors: { a1: makeActor({ id: "a1", characterId: "char-1", position: { x: 1, y: 1 } }) },
+    });
+    const level2 = makeStage({
+      id: "level-2",
+      actors: { b1: makeActor({ id: "b1", characterId: "char-2", position: { x: 5, y: 5 } }) },
+    });
+    const world: World = {
+      ...makeWorld({ stage: level1 }),
+      stages: { "level-1": level1, "level-2": level2 },
+    };
+
+    it("puts back the level a rule switched away from", () => {
+      const played = runSimulation(world, characters, 1);
+      expect(played.globals.selectedStageId.value).to.equal("level-2");
+      expect(played.stages["level-1"].actors.a1.position).to.deep.equal({ x: 2, y: 1 });
+
+      const rewound = WorldOperator(played, characters).untick() as World;
+      expect(rewound.globals.selectedStageId.value).to.equal("level-1");
+      expect(rewound.stages["level-1"].actors).to.deep.equal(level1.actors);
+      expect(rewound.stages["level-2"].actors).to.deep.equal(level2.actors);
+    });
+
+    it("rewinds to the start across a level switch", () => {
+      const played = runSimulation(world, characters, 1);
+      const rewound = rewindWorldToStart(played, characters);
+      expect(rewound.history).to.have.length(0);
+      expect(rewound.stages).to.deep.equal(world.stages);
+    });
+
+    it("rewinds to the start after a teleport to another level", () => {
+      // Stepping onto the door sends the hero to (3, 3) on level 2.
+      const teleport = makeRule({
+        id: "use-door",
+        mainActorId: "rule-hero",
+        actors: {
+          "rule-hero": makeActor({ id: "rule-hero", characterId: "hero" }),
+          "rule-door": makeActor({
+            id: "rule-door",
+            characterId: "door",
+            position: { x: 1, y: 0 },
+          }),
+        },
+        extent: makeExtent({ xmax: 1 }),
+        actions: [{ type: "teleport", actorId: "rule-hero", doorActorId: "rule-door" }],
+      });
+      const doorCharacters = {
+        hero: makeCharacter({
+          id: "hero",
+          rules: [makeEventGroup({ id: "idle", event: "idle", rules: [teleport] })],
+        }),
+        door: makeCharacter({ id: "door", kind: "door" }),
+      };
+      const start = makeStage({
+        id: "level-1",
+        actors: {
+          hero: makeActor({ id: "hero", characterId: "hero", position: { x: 1, y: 1 } }),
+          door: makeActor({
+            id: "door",
+            characterId: "door",
+            position: { x: 2, y: 1 },
+            variableValues: {
+              [DOOR_VARIABLE_IDS.destinationX]: "3",
+              [DOOR_VARIABLE_IDS.destinationY]: "3",
+              [DOOR_VARIABLE_IDS.destinationStage]: "level-2",
+            },
+          }),
+        },
+      });
+      const doorWorld: World = {
+        ...makeWorld({ stage: start }),
+        stages: { "level-1": start, "level-2": level2 },
+      };
+
+      const played = runSimulation(doorWorld, doorCharacters, 1);
+      expect(played.stages["level-1"].actors.hero).to.equal(undefined);
+      expect(played.stages["level-2"].actors.hero.position).to.deep.equal({ x: 3, y: 3 });
+
+      const rewound = rewindWorldToStart(played, doorCharacters);
+      expect(rewound.stages).to.deep.equal(doorWorld.stages);
     });
   });
 });

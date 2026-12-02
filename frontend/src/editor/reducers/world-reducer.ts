@@ -14,6 +14,26 @@ import {
 import { getCurrentStageForWorld } from "../utils/selectors";
 import WorldOperator, { rewindWorldToStart } from "../utils/world-operator";
 
+/**
+ * Edits to the game itself. Each one starts a new "start of the game": the
+ * history recorded by playing is dropped, so stepping back (and saving, which
+ * rewinds to the start) can't undo the edit.
+ */
+const EDITS_THAT_CLEAR_HISTORY: string[] = [
+  Types.UPSERT_ACTORS,
+  Types.DELETE_ACTORS,
+  Types.DELETE_CHARACTER,
+  Types.ADJUST_FOR_APPEARANCE_ANCHOR_CHANGE,
+  Types.UPSERT_GLOBAL,
+  Types.DELETE_GLOBAL,
+  Types.UPSERT_STAGE_VARIABLE,
+  Types.DELETE_STAGE_VARIABLE,
+  Types.SET_STAGE_VARIABLE_VALUE,
+  Types.UPDATE_STAGE_SETTINGS,
+  Types.CREATE_STAGE,
+  Types.DELETE_STAGE_ID,
+];
+
 export default function worldReducer(
   state: WorldMinimal,
   action: Actions,
@@ -21,6 +41,10 @@ export default function worldReducer(
 ) {
   if ("worldId" in action && action.worldId && action.worldId !== state.id) {
     return state;
+  }
+
+  if (EDITS_THAT_CLEAR_HISTORY.includes(action.type)) {
+    state = Object.assign({}, state, { history: [] });
   }
 
   state = Object.assign({}, state, {
@@ -148,17 +172,6 @@ export default function worldReducer(
       const { characters } = entireState;
       return rewindWorldToStart(state as World, characters);
     }
-    case Types.UPSERT_ACTORS:
-    case Types.DELETE_ACTORS:
-    case Types.DELETE_CHARACTER:
-    case Types.ADJUST_FOR_APPEARANCE_ANCHOR_CHANGE:
-      return u(
-        {
-          history: u.constant([]),
-        },
-        state,
-      );
-
     default:
       return state;
   }
