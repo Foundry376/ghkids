@@ -4,6 +4,7 @@ import {
   actorFilledPoints,
   actorFillsPoint,
   actorIntersectsExtent,
+  appearanceConstantForComparator,
   applyTransformOperation,
   applyVariableOperation,
   comparatorMatches,
@@ -825,6 +826,38 @@ describe("stage-helpers", () => {
       it("should return null for non-existent variable", () => {
         expect(getVariableValue(actor, character, "nonexistent", "=")).to.be.null;
       });
+    });
+  });
+
+  describe("appearanceConstantForComparator", () => {
+    const names = { idle: "Tree", "appearance:a": "Burning", "appearance:b": "Burning 2" };
+
+    it("should use the appearance name when switching from is to a text comparator", () => {
+      expect(appearanceConstantForComparator(names, "appearance:a", "=", "starts-with")).to.equal(
+        "Burning",
+      );
+    });
+
+    it("should use the appearance ID when switching from a text comparator to is", () => {
+      expect(appearanceConstantForComparator(names, "Burning 2", "contains", "!=")).to.equal(
+        "appearance:b",
+      );
+    });
+
+    it("should pick the first appearance the text matched when no name is exact", () => {
+      expect(appearanceConstantForComparator(names, "Burn", "starts-with", "=")).to.equal(
+        "appearance:a",
+      );
+      expect(appearanceConstantForComparator(names, "zzz", "starts-with", "=")).to.equal("idle");
+    });
+
+    it("should leave the value alone when both comparators compare the same way", () => {
+      expect(appearanceConstantForComparator(names, "appearance:a", "=", "!=")).to.equal(
+        "appearance:a",
+      );
+      expect(appearanceConstantForComparator(names, "Burn", "contains", "ends-with")).to.equal(
+        "Burn",
+      );
     });
   });
 

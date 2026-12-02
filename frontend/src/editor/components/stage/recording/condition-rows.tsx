@@ -18,7 +18,11 @@ import {
 } from "../../../../types";
 import { pickConditionValueFromKeyboard, selectToolId } from "../../../actions/ui-actions";
 import { TOOLS } from "../../../constants/constants";
-import { randomRangeForRuleValue, ruleValueFromDragPayload } from "../../../utils/stage-helpers";
+import {
+  appearanceConstantForComparator,
+  randomRangeForRuleValue,
+  ruleValueFromDragPayload,
+} from "../../../utils/stage-helpers";
 import { inputModeForValue } from "../../../utils/variable-coercion";
 import ConnectedStagePicker from "../../inspector/connected-stage-picker";
 import { AppearanceDropdown, TransformDropdown } from "../../inspector/container-pane-variables";
@@ -130,6 +134,28 @@ export const FreeformConditionRow = ({
     return null;
   })();
 
+  const onComparatorChange = (next: VariableComparator) => {
+    // Switching an appearance condition between "is" and "starts with" (etc.)
+    // switches between comparing appearance IDs and names, so convert the value.
+    const convert = (value: RuleValue): RuleValue =>
+      impliedDatatype?.type === "appearance" && "constant" in value
+        ? {
+            constant: appearanceConstantForComparator(
+              impliedDatatype.character.spritesheet.appearanceNames,
+              value.constant,
+              comparator,
+              next,
+            ),
+          }
+        : value;
+    onChange?.(true, {
+      ...condition,
+      comparator: next,
+      left: convert(left),
+      right: convert(right),
+    });
+  };
+
   const onToolClick = (e: React.MouseEvent) => {
     if (selectedToolId === TOOLS.TRASH) {
       onChange?.(false, condition);
@@ -156,7 +182,7 @@ export const FreeformConditionRow = ({
       {onChange ? (
         <ComparatorSelect
           value={comparator}
-          onChange={(comparator) => onChange(true, { ...condition, comparator })}
+          onChange={onComparatorChange}
           impliedDatatype={impliedDatatype}
         />
       ) : (

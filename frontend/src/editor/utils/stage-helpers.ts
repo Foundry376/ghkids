@@ -856,3 +856,33 @@ export function comparatorMatches(
       isNever(comparator);
   }
 }
+
+/**
+ * "is" and "is not" compare an appearance by its ID, while "contains", "starts with"
+ * and "ends with" compare its name (see getVariableValue). When the comparator of an
+ * appearance condition switches between the two, this converts the constant it
+ * compares against so the condition keeps meaning the same appearance.
+ */
+export function appearanceConstantForComparator(
+  appearanceNames: { [appearanceId: string]: string },
+  constant: string,
+  from: VariableComparator,
+  to: VariableComparator,
+) {
+  const comparesId = (c: VariableComparator) => c === "=" || c === "!=";
+  if (comparesId(from) === comparesId(to)) {
+    return constant;
+  }
+  if (comparesId(to)) {
+    // Prefer the appearance with exactly this name, then the first one the old
+    // text condition matched, so "starts with Burning" becomes "is Burning".
+    const ids = Object.keys(appearanceNames);
+    return (
+      ids.find((id) => appearanceNames[id] === constant) ??
+      ids.find((id) => comparatorMatches(from, appearanceNames[id], constant)) ??
+      ids[0] ??
+      constant
+    );
+  }
+  return appearanceNames[constant] ?? constant;
+}
