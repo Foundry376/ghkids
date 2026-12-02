@@ -92,15 +92,19 @@ export function applyDataMigrations(game: Game): Game {
       // Note this runs on each layer of the rules tree, character.rules and rule-flow-item.rules
       if (key === "rules" && value instanceof Array) {
         for (const rule of value) {
+          // Rule boxes (event and flow groups) have no conditions or actions.
+          // Giving them empty ones would count as a change on every load, and a
+          // changed game loses its saved ui (like its playback speed) below.
+          const isRuleBox = rule.type === "group-event" || rule.type === "group-flow";
           // Jun 22 2025 Updates to Rule Actions. action.to becomes action.value and
           // action.value is now a RuleValue.
-          if (!rule.actions) {
+          if (!rule.actions && !isRuleBox) {
             rule.actions = [];
           }
-          if (!rule.conditions) {
+          if (!rule.conditions && !isRuleBox) {
             rule.conditions = [];
           }
-          for (const action of rule.actions) {
+          for (const action of rule.actions ?? []) {
             if ("to" in action) {
               action.value = action.to;
               delete action.to;

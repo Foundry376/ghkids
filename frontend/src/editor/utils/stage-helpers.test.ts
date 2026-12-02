@@ -10,14 +10,18 @@ import {
   comparatorMatches,
   findRule,
   getVariableValue,
+  moveOntoStage,
   pointApplyingTransform,
   pointByAdding,
   pointIsInside,
   pointIsOutside,
   resolveRuleValue,
+  ruleValueTargetExists,
   sortActorIdsByTickOrder,
+  spriteDragOffsetForTileGrab,
   stagePositionsBetween,
   stageSquareForPixelOffset,
+  transformValueForOperation,
 } from "./stage-helpers";
 
 describe("stage-helpers", () => {
@@ -507,6 +511,26 @@ describe("stage-helpers", () => {
         expect(pointIsInside({ x: -1, y: 2 }, extent)).to.be.false;
         expect(pointIsInside({ x: 6, y: 2 }, extent)).to.be.false;
       });
+    });
+  });
+
+  describe("transformValueForOperation", () => {
+    const transforms: ActorTransform[] = ["0", "90", "180", "270", "flip-x", "flip-y", "d1", "d2"];
+
+    it("should keep a Turn action's result when it switches between to and by", () => {
+      for (const existing of transforms) {
+        for (const value of transforms) {
+          const by = transformValueForOperation(existing, value, "add") as ActorTransform;
+          expect(applyTransformOperation(existing, "add", by)).to.equal(value);
+          const to = transformValueForOperation(existing, value, "set") as ActorTransform;
+          expect(to).to.equal(applyTransformOperation(existing, "add", value));
+        }
+      }
+    });
+
+    it("should turn 'to 0' into 'by -90' for an actor facing 90", () => {
+      expect(transformValueForOperation("90", "0", "add")).to.equal("270");
+      expect(transformValueForOperation("90", "270", "set")).to.equal("0");
     });
   });
 
@@ -1257,6 +1281,109 @@ describe("stage-helpers", () => {
     });
   });
 
+  describe("moveOntoStage", () => {
+    // A one-square character, and a 3x3 one whose position is its top-left
+    // square (Y-up, so it fills x..x+2 and y-2..y).
+    const characters = {
+      dot: {
+        id: "dot",
+        name: "Dot",
+        rules: [],
+        spritesheet: { appearances: { a: ["data:..."] }, appearanceNames: { a: "A" } },
+        variables: {},
+      },
+      block: {
+        id: "block",
+        name: "Block",
+        rules: [],
+        spritesheet: {
+          appearances: { a: ["data:..."] },
+          appearanceNames: { a: "A" },
+          appearanceInfo: {
+            a: {
+              width: 3,
+              height: 3,
+              anchor: { x: 0, y: 0 },
+              filled: Object.fromEntries(
+                [0, 1, 2].flatMap((dx) => [0, 1, 2].map((dy) => [`${dx},${dy}`, true])),
+              ),
+            },
+          },
+        },
+        variables: {},
+      },
+    } as unknown as Characters;
+    const dropped = (characterId: string, x: number, y: number) => {
+      const position = { x, y };
+      moveOntoStage(position, { characterId, appearance: "a" }, characters, 20, 10);
+      return position;
+    };
+
+    it("leaves a sprite that is on the stage alone", () => {
+      expect(dropped("dot", 1, 10)).to.deep.equal({ x: 1, y: 10 });
+      expect(dropped("dot", 20, 1)).to.deep.equal({ x: 20, y: 1 });
+    });
+
+    it("moves a one-square sprite that landed a square past an edge back onto it", () => {
+      expect(dropped("dot", 6, 11)).to.deep.equal({ x: 6, y: 10 });
+      expect(dropped("dot", 0, 0)).to.deep.equal({ x: 1, y: 1 });
+      expect(dropped("dot", 21, 5)).to.deep.equal({ x: 20, y: 5 });
+    });
+
+    it("leaves a big sprite that still overlaps the stage where it was dropped", () => {
+      // Grabbed near its bottom-right and dropped in the first column and top row.
+      expect(dropped("block", -1, 12)).to.deep.equal({ x: -1, y: 12 });
+      // Hanging off the right and bottom edges.
+      expect(dropped("block", 19, 2)).to.deep.equal({ x: 19, y: 2 });
+    });
+
+    it("moves a big sprite that is entirely past an edge only until it touches it", () => {
+      expect(dropped("block", -3, 5)).to.deep.equal({ x: -1, y: 5 });
+      expect(dropped("block", 5, 14)).to.deep.equal({ x: 5, y: 12 });
+    });
+  });
+
+  describe("spriteDragOffsetForTileGrab", () => {
+    const box = { width: 40, height: 40 };
+    const wide = { width: 3, height: 1 };
+
+    it("scales a grab on a shrunken wide sprite back up to the sprite's pixels", () => {
+      // A 3x1 sprite is drawn 40x13.3 in the middle of a 40x40 box. Grabbing
+      // the middle of its right-hand square is 100px into the full-size sprite.
+      const offset = spriteDragOffsetForTileGrab({ x: (100 / 120) * 40, y: 20 }, box, wide);
+      expect(offset.dragLeft).to.be.closeTo(100, 0.001);
+      expect(offset.dragTop).to.be.closeTo(20, 0.001);
+    });
+
+    [1, 1.85].forEach((scale) => {
+      it(`drops the grabbed square under the cursor at zoom ${scale}`, () => {
+        const stageHeight = 9;
+        const squarePx = 40 * scale;
+        const { dragLeft, dragTop } = spriteDragOffsetForTileGrab({ x: 33, y: 20 }, box, wide);
+        // Cursor in the middle of square (7, 2): the sprite's third square goes
+        // there, so its left square (the one the drop returns) is x = 5.
+        const px = { left: 6.5 * squarePx, top: (stageHeight - 2 + 0.5) * squarePx };
+        const dragOffset = { dragLeft: dragLeft * scale, dragTop: dragTop * scale };
+        expect(stageSquareForPixelOffset(px, { scale, stageHeight, dragOffset })).to.deep.equal({
+          x: 5,
+          y: 2,
+        });
+      });
+    });
+
+    it("treats a grab on the tile's name or padding as the nearest square's middle", () => {
+      const square = { width: 1, height: 1 };
+      expect(spriteDragOffsetForTileGrab({ x: 20, y: 70 }, box, square)).to.deep.equal({
+        dragLeft: 20,
+        dragTop: 20,
+      });
+      expect(spriteDragOffsetForTileGrab({ x: -5, y: 20 }, box, wide)).to.deep.equal({
+        dragLeft: 20,
+        dragTop: 20,
+      });
+    });
+  });
+
   describe("sortActorIdsByTickOrder", () => {
     const actor = (id: string, characterId: string): Actor =>
       ({
@@ -1296,6 +1423,30 @@ describe("stage-helpers", () => {
     it("treats characters missing from the z-order as bottom-most", () => {
       const actors = [actor("a", "unknown"), actor("b", "known")];
       expect(byTickOrder(actors, ["known"])).to.deep.equal(["b", "a"]);
+    });
+  });
+
+  describe("ruleValueTargetExists", () => {
+    const world = {
+      globals: { score: { id: "score", name: "Score", value: "0" } } as unknown as Globals,
+      stageVariables: { speed: { id: "speed", name: "Speed" } },
+    };
+    const actors = { hero: { id: "hero" } as Actor };
+
+    it("finds world variables, level variables and actors that are there", () => {
+      expect(ruleValueTargetExists({ globalId: "score" }, world, actors)).to.equal(true);
+      expect(ruleValueTargetExists({ stageVariableId: "speed" }, world, actors)).to.equal(true);
+      expect(ruleValueTargetExists({ actorId: "hero", variableId: "hp" }, world, actors)).to.equal(
+        true,
+      );
+    });
+
+    it("rejects ones that aren't, like a character variable passed off as a world one", () => {
+      expect(ruleValueTargetExists({ globalId: "var:hp" }, world, actors)).to.equal(false);
+      expect(ruleValueTargetExists({ stageVariableId: "gone" }, world, actors)).to.equal(false);
+      expect(ruleValueTargetExists({ actorId: "removed", variableId: "hp" }, world, actors)).to.equal(
+        false,
+      );
     });
   });
 });

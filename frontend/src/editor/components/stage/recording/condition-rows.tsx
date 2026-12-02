@@ -22,6 +22,7 @@ import {
   appearanceConstantForComparator,
   randomRangeForRuleValue,
   ruleValueFromDragPayload,
+  ruleValueTargetExists,
 } from "../../../utils/stage-helpers";
 import { inputModeForValue } from "../../../utils/variable-coercion";
 import ConnectedStagePicker from "../../inspector/connected-stage-picker";
@@ -277,10 +278,12 @@ export const FreeformConditionValue = ({
 
   const onDropValue = (e: React.DragEvent) => {
     if (e.dataTransfer.types.includes("variable")) {
+      // The drop was meant for this value, so don't let it fall through to
+      // the panel around it, even when it's refused.
+      e.stopPropagation();
       const value = ruleValueFromDragPayload(e.dataTransfer.getData("variable"));
-      if (value) {
+      if (value && ruleValueTargetExists(value, world, actors)) {
         onChange?.(value);
-        e.stopPropagation();
       }
     }
     if (e.dataTransfer.types.includes("sprite")) {

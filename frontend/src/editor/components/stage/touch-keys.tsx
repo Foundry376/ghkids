@@ -110,12 +110,13 @@ const TouchKeys: React.FC<TouchKeysProps> = ({ worldId, characters }) => {
     [source, syncKeys],
   );
 
+  // Like the keyboard, letting go leaves the key in the input for the next
+  // tick to consume, so a quick tap on the button still counts.
   const releaseKey = useCallback(
     (key: string) => {
       releaseKeys(source, [canonicalKey(key)]);
-      syncKeys();
     },
-    [source, syncKeys],
+    [source],
   );
 
   // Same reason as the keyboard handler: a button still held when this
