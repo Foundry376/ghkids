@@ -11,6 +11,13 @@ export interface SaveFrame {
   anchor: Point;
   /** Filled squares, relative to the saved image. */
   filled: Record<string, boolean>;
+  /**
+   * The saved anchor square, in the coordinates of the image that was opened
+   * in the paint editor. Compare it with that image's anchor to see whether
+   * the anchor really moved relative to the artwork; trimming alone never
+   * moves it.
+   */
+  anchorInOpenedImage: Point;
 }
 
 /**
@@ -24,23 +31,35 @@ export interface SaveFrame {
  * @param filledSquares squares of the canvas with any visible pixel, keyed "x,y"
  * @param anchorSquare the anchor square on the canvas
  * @param canvasSize size of the canvas, in squares
+ * @param openedImageOrigin where the top-left square of the image that was
+ *   opened sits on the canvas (it moves when squares are added on the left/top)
  */
 export function getSaveFrame(
   filledSquares: Record<string, boolean>,
   anchorSquare: Point,
   canvasSize: { width: number; height: number },
+  openedImageOrigin: Point = { x: 0, y: 0 },
 ): SaveFrame {
+  const inOpenedImage = (minX: number, minY: number, anchor: Point): Point => ({
+    x: minX + anchor.x - openedImageOrigin.x,
+    y: minY + anchor.y - openedImageOrigin.y,
+  });
+
   const tiles = Object.keys(filledSquares).map((key) => key.split(",").map(Number));
 
   if (tiles.length === 0) {
     const clamp = (v: number, max: number) => Math.max(0, Math.min(max - 1, v));
+    const minX = clamp(anchorSquare.x, canvasSize.width);
+    const minY = clamp(anchorSquare.y, canvasSize.height);
+    const anchor = { x: 0, y: 0 };
     return {
-      minX: clamp(anchorSquare.x, canvasSize.width),
-      minY: clamp(anchorSquare.y, canvasSize.height),
+      minX,
+      minY,
       width: 1,
       height: 1,
-      anchor: { x: 0, y: 0 },
+      anchor,
       filled: { "0,0": true },
+      anchorInOpenedImage: inOpenedImage(minX, minY, anchor),
     };
   }
 
@@ -60,5 +79,13 @@ export function getSaveFrame(
     filled[`${x - minX},${y - minY}`] = true;
   }
 
-  return { minX, minY, width, height, anchor, filled };
+  return {
+    minX,
+    minY,
+    width,
+    height,
+    anchor,
+    filled,
+    anchorInOpenedImage: inOpenedImage(minX, minY, anchor),
+  };
 }
