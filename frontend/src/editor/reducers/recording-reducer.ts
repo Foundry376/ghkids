@@ -50,6 +50,36 @@ function stateForEditingRule(
   };
 }
 
+/**
+ * An "appearance is X" condition says what the actor looks like in the before
+ * picture, so draw the actor that way. Otherwise changing the condition leaves
+ * the picture showing the old appearance (and the after picture, built from
+ * it, does too).
+ */
+export function beforeWorldShowingCondition<T extends WorldMinimal>(
+  beforeWorld: T,
+  condition: RuleCondition,
+): T {
+  const { left, right, comparator } = condition;
+  if (
+    comparator !== "=" ||
+    !("actorId" in left) ||
+    left.variableId !== "appearance" ||
+    !("constant" in right)
+  ) {
+    return beforeWorld;
+  }
+  const stage = getCurrentStageForWorld(beforeWorld);
+  const actor = stage?.actors[left.actorId];
+  if (!stage || !actor || actor.appearance === right.constant) {
+    return beforeWorld;
+  }
+  return u(
+    { stages: { [stage.id]: { actors: { [actor.id]: { appearance: right.constant } } } } },
+    beforeWorld,
+  ) as T;
+}
+
 function isActionForSameVarOrGlobal(r: RuleAction, n: RuleAction) {
   if (n.type === "global" && r.type === "global" && r.global === n.global) {
     return true;
@@ -223,6 +253,7 @@ function recordingReducer(
               ? nextState.conditions.map((c) => (c.key === condition.key ? condition : c))
               : [...nextState.conditions, condition],
           ),
+          beforeWorld: beforeWorldShowingCondition(nextState.beforeWorld, condition),
         },
         nextState,
       );
