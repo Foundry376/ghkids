@@ -10,6 +10,7 @@ import {
   runScenario,
   runSimulation,
 } from "./__tests__/test-fixtures";
+import { getCurrentStageForWorld } from "./selectors";
 import WorldOperator from "./world-operator";
 import {
   movementOnIdleScenario,
@@ -273,7 +274,8 @@ describe("world-operator integration", () => {
         offset: { x: 1, y: 1 },
         applyActions: true,
       }) as World;
-      expect(result.globals.selectedStageId.value).to.equal("stage-1");
+      expect(getCurrentStageForWorld(result)?.id).to.equal("stage-1");
+      expect(result.globals.selectedStageId.value).to.equal("stage-2");
       expect(result.stages["stage-1"].actors["rule-actor"].position).to.deep.equal({ x: 2, y: 1 });
       expect(result.stages["stage-2"]).to.equal(level2);
     });

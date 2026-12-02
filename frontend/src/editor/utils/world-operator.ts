@@ -924,13 +924,6 @@ export default function WorldOperator(
     if (applyActions && "actions" in rule && rule.actions) {
       const operator = ActorOperator(actors[rule.mainActorId]);
       operator.applyRule(rule, { createActorIds: false, stageActorForId: { ...actors } });
-
-      // The preview is a picture of this level. A rule that sends the game to
-      // another level would otherwise make the after picture show that
-      // level's actors instead of the rule's.
-      if (globals.selectedStageId) {
-        globals.selectedStageId.value = stage.id;
-      }
     }
 
     const stageUpdates: Record<string, { actors: unknown; variableValues?: unknown }> = {
@@ -945,6 +938,9 @@ export default function WorldOperator(
 
     return u(
       {
+        // The preview is a picture of this level, even when the rule's
+        // conditions or actions set Current Level to another one.
+        previewStageId: stage.id,
         globals: u.constant(globals),
         stages: stageUpdates,
         evaluatedTickFrames: frameAccumulator.getFrames(),
