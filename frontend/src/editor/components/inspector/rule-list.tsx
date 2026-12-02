@@ -233,6 +233,9 @@ export const RuleList = ({
       if (dropIndex === undefined || dropIndex === -1) {
         return;
       }
+      // Stop here so the outer list and the panel background don't stamp a
+      // second copy at the end of the top-level list.
+      event.stopPropagation();
       onRuleStamped(stampToolItem.ruleId, parentId, dropIndex);
       if (!event.shiftKey) {
         dispatch(selectToolId(TOOLS.POINTER));
