@@ -57,7 +57,20 @@ export default function worldReducer(
 
   switch (action.type) {
     case Types.SELECT_STAGE_ID: {
-      return u({ globals: { selectedStageId: { value: action.stageId } } }, state);
+      const switchLevel = { globals: { selectedStageId: { value: action.stageId } } };
+      // Picking a level by hand isn't an edit, so the history and the start
+      // snapshot stay. Going back to the start should stay on the level the
+      // user picked, though, so the snapshot takes it too. A rule that
+      // switches the level during a run doesn't come through here, so going
+      // back to the start still undoes that.
+      const { startSnapshot } = state as World;
+      if (startSnapshot) {
+        return u(
+          { ...switchLevel, startSnapshot: u.constant(u(switchLevel, startSnapshot)) },
+          state,
+        );
+      }
+      return u(switchLevel, state);
     }
     case Types.UPDATE_WORLD_METADATA: {
       return u({ metadata: action.metadata }, state);
