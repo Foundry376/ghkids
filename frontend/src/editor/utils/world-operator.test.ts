@@ -380,6 +380,49 @@ describe("world-operator integration", () => {
         "actor:slot-c",
       ]);
     });
+
+    it("stores the clicked copy's id when a rule puts Clicked Actor into a global", () => {
+      // Every copy runs this, including ones that weren't clicked.
+      const followClicked = makeRule({
+        id: "follow-clicked",
+        mainActorId: recordedId,
+        actors: dropOnClick.actors,
+        actions: [
+          {
+            type: "global",
+            global: "cameraFollow",
+            operation: "set",
+            value: { globalId: "click" },
+          },
+        ],
+      });
+      const result = runSimulation(
+        world,
+        { slot: { ...characters.slot, rules: [followClicked] } },
+        1,
+        [makeInput({ clicks: [recordedId] })],
+      );
+      expect(result.globals.cameraFollow.value).to.equal(recordedId);
+    });
+
+    it("stores the matched copy's id when a rule puts itself into a global", () => {
+      const followMe = makeRule({
+        ...dropOnClick,
+        id: "follow-me",
+        actions: [
+          {
+            type: "global",
+            global: "cameraFollow",
+            operation: "set",
+            value: { constant: recordedId },
+          },
+        ],
+      });
+      const result = runSimulation(world, { slot: { ...characters.slot, rules: [followMe] } }, 1, [
+        makeInput({ clicks: ["actor:slot-c"] }),
+      ]);
+      expect(result.globals.cameraFollow.value).to.equal("actor:slot-c");
+    });
   });
 
   describe("actors sharing a square", () => {
