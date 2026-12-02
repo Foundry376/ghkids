@@ -15,6 +15,7 @@ import {
   pointIsOutside,
   resolveRuleValue,
   sortActorIdsByTickOrder,
+  spriteDragOffsetForTileGrab,
   stagePositionsBetween,
   stageSquareForPixelOffset,
 } from "./stage-helpers";
@@ -1221,6 +1222,47 @@ describe("stage-helpers", () => {
           dragOffset: { dragLeft: 10, dragTop: 10 },
         }),
       ).to.deep.equal({ x: 5, y: stageHeight - 6 });
+    });
+  });
+
+  describe("spriteDragOffsetForTileGrab", () => {
+    const box = { width: 40, height: 40 };
+    const wide = { width: 3, height: 1 };
+
+    it("scales a grab on a shrunken wide sprite back up to the sprite's pixels", () => {
+      // A 3x1 sprite is drawn 40x13.3 in the middle of a 40x40 box. Grabbing
+      // the middle of its right-hand square is 100px into the full-size sprite.
+      const offset = spriteDragOffsetForTileGrab({ x: (100 / 120) * 40, y: 20 }, box, wide);
+      expect(offset.dragLeft).to.be.closeTo(100, 0.001);
+      expect(offset.dragTop).to.be.closeTo(20, 0.001);
+    });
+
+    [1, 1.85].forEach((scale) => {
+      it(`drops the grabbed square under the cursor at zoom ${scale}`, () => {
+        const stageHeight = 9;
+        const squarePx = 40 * scale;
+        const { dragLeft, dragTop } = spriteDragOffsetForTileGrab({ x: 33, y: 20 }, box, wide);
+        // Cursor in the middle of square (7, 2): the sprite's third square goes
+        // there, so its left square (the one the drop returns) is x = 5.
+        const px = { left: 6.5 * squarePx, top: (stageHeight - 2 + 0.5) * squarePx };
+        const dragOffset = { dragLeft: dragLeft * scale, dragTop: dragTop * scale };
+        expect(stageSquareForPixelOffset(px, { scale, stageHeight, dragOffset })).to.deep.equal({
+          x: 5,
+          y: 2,
+        });
+      });
+    });
+
+    it("treats a grab on the tile's name or padding as the nearest square's middle", () => {
+      const square = { width: 1, height: 1 };
+      expect(spriteDragOffsetForTileGrab({ x: 20, y: 70 }, box, square)).to.deep.equal({
+        dragLeft: 20,
+        dragTop: 20,
+      });
+      expect(spriteDragOffsetForTileGrab({ x: -5, y: 20 }, box, wide)).to.deep.equal({
+        dragLeft: 20,
+        dragTop: 20,
+      });
     });
   });
 

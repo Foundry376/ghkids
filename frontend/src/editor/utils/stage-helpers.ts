@@ -91,6 +91,33 @@ export function stageSquareForPixelOffset(
   return { x: colFromLeft + 1, y: stageHeight - rowFromTop };
 }
 
+/**
+ * Where a library tile's sprite was grabbed, in the sprite's own unzoomed
+ * pixels (one square is STAGE_CELL_SIZE). The tile shrinks the sprite to fit
+ * its image box (object-fit: contain), so `grab` - measured from the image
+ * box's top-left - is mapped into the drawn sprite and scaled back up. A grab
+ * outside the drawn sprite (the tile's padding or name) counts as a grab in the
+ * middle of the nearest square, so the drop lands on the square under the cursor.
+ */
+export function spriteDragOffsetForTileGrab(
+  grab: { x: number; y: number },
+  box: { width: number; height: number },
+  sprite: { width: number; height: number },
+): { dragLeft: number; dragTop: number } {
+  const spriteW = sprite.width * STAGE_CELL_SIZE;
+  const spriteH = sprite.height * STAGE_CELL_SIZE;
+  const k = Math.min(box.width / spriteW, box.height / spriteH);
+  const toSprite = (v: number, boxSize: number, size: number) => {
+    const p = (v - (boxSize - size * k) / 2) / k;
+    const half = STAGE_CELL_SIZE / 2;
+    return p < 0 || p > size ? Math.min(Math.max(p, half), size - half) : p;
+  };
+  return {
+    dragLeft: toSprite(grab.x, box.width, spriteW),
+    dragTop: toSprite(grab.y, box.height, spriteH),
+  };
+}
+
 export function stagePositionsBetween(from: Position, to: Position): Position[] {
   const positions: Position[] = [];
   let x = from.x;

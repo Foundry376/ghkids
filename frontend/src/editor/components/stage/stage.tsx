@@ -663,7 +663,12 @@ export const Stage = ({
     return { left: event.clientX - stageOffset.left, top: event.clientY - stageOffset.top };
   };
 
-  const getPositionForEvent = (event: MouseEvent | React.MouseEvent | React.DragEvent) => {
+  // `dragOffsetScale` converts the drag offset to screen pixels: library tiles
+  // report it in the sprite's unzoomed pixels, stage actors in screen pixels.
+  const getPositionForEvent = (
+    event: MouseEvent | React.MouseEvent | React.DragEvent,
+    dragOffsetScale = 1,
+  ) => {
     const dragOffset =
       "dataTransfer" in event && event.dataTransfer && event.dataTransfer.getData("drag-offset");
 
@@ -671,10 +676,13 @@ export const Stage = ({
     if (!px) {
       return null;
     }
+    const offset = dragOffset ? JSON.parse(dragOffset) : null;
     return stageSquareForPixelOffset(px, {
       scale,
       stageHeight,
-      dragOffset: dragOffset ? JSON.parse(dragOffset) : undefined,
+      dragOffset: offset
+        ? { dragLeft: offset.dragLeft * dragOffsetScale, dragTop: offset.dragTop * dragOffsetScale }
+        : undefined,
     });
   };
 
@@ -810,7 +818,7 @@ export const Stage = ({
   const onDropSprite = (event: React.DragEvent) => {
     const ids: { actorIds: string[]; dragAnchorActorId: string } | { characterId: string } =
       JSON.parse(event.dataTransfer.getData("sprite"));
-    const position = getPositionForEvent(event);
+    const position = getPositionForEvent(event, "actorIds" in ids ? 1 : scale);
     if (!position) {
       return;
     }
@@ -852,7 +860,11 @@ export const Stage = ({
       dragover: (e) => {
         setSpriteDrag((prev) =>
           prev
-            ? { ...prev, clientPx: { x: e.clientX, y: e.clientY }, mode: e.altKey ? "copy" : "move" }
+            ? {
+                ...prev,
+                clientPx: { x: e.clientX, y: e.clientY },
+                mode: e.altKey ? "copy" : "move",
+              }
             : null,
         );
       },
