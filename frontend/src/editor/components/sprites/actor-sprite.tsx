@@ -94,7 +94,7 @@ const ActorSprite = (props: {
         title="This character has been removed and this rule will not execute."
         style={{
           position: "absolute",
-          zIndex: selected ? 1000 : zIndex,
+          zIndex,
           transitionDuration: `${transitionDuration}ms`,
           left: (actor.position.x - 1) * STAGE_CELL_SIZE,
           // Y-up, 1-indexed: position.y measures from the bottom of the parent container.
@@ -206,7 +206,7 @@ const ActorSprite = (props: {
         className="animated"
         style={{
           position: "absolute",
-          zIndex: selected ? 1000 : zIndex,
+          zIndex,
           transitionDuration: `${transitionDuration}ms`,
           left,
           bottom,
@@ -247,14 +247,14 @@ const ActorSprite = (props: {
       {variableLabelCount > 0 && (
         // A sibling of the sprite rather than a child, so the labels draw above
         // neighboring sprites whatever the characters' draw order is. Sprites use
-        // their draw order (small numbers), or 1000 when selected. 97 keeps the
+        // their draw order (small numbers), even when selected. 97 keeps the
         // labels above them but under the recording mask, door boxes and actor
-        // picker; a selected sprite's labels rise with it so it can't cover them.
+        // picker.
         <div
           className="animated"
           style={{
             position: "absolute",
-            zIndex: selected ? 1000 : 97,
+            zIndex: 97,
             transitionDuration: `${transitionDuration}ms`,
             left,
             bottom,

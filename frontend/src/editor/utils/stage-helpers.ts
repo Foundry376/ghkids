@@ -149,11 +149,22 @@ export function actorFillsPoint(actor: Actor, characters: Characters, point: Pos
   return actorFilledPoints(actor, characters).some((p) => p.x === point.x && p.y === point.y);
 }
 
-export function sortActorsByZOrder(actors: Actor[], characterZOrder: string[]): Actor[] {
+/**
+ * Sorts actors bottom-most first, by their character's place in
+ * `characterZOrder`. Actors in `raisedActorIds` (the selection) come after the
+ * other actors of their own character, so they draw over their neighbors
+ * without covering characters that are drawn above theirs.
+ */
+export function sortActorsByZOrder(
+  actors: Actor[],
+  characterZOrder: string[],
+  raisedActorIds?: string[],
+): Actor[] {
+  const raised = (a: Actor) => (raisedActorIds?.includes(a.id) ? 1 : 0);
   return [...actors].sort((a, b) => {
     const zA = characterZOrder.indexOf(a.characterId);
     const zB = characterZOrder.indexOf(b.characterId);
-    return (zA === -1 ? -1 : zA) - (zB === -1 ? -1 : zB);
+    return (zA === -1 ? -1 : zA) - (zB === -1 ? -1 : zB) || raised(a) - raised(b);
   });
 }
 
