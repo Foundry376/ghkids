@@ -23,6 +23,7 @@ import {
 } from "../components/stage/recording/utils";
 import { WORLDS } from "../constants/constants";
 import { defaultAppearanceId } from "../utils/character-helpers";
+import { DOOR_VARIABLE_IDS } from "../utils/door-constants";
 import {
   defaultOperationForValueChange,
   extentByShiftingExtent,
@@ -332,6 +333,10 @@ function variableOperationForChange(
   return { operation, value: { constant: `${operandForValueChange(before!, after, operation)}` } };
 }
 
+// A door's destination is a square on the stage, so moving it by one is still
+// "Put", or the door's target would drift each time the rule runs.
+const ABSOLUTE_ACTOR_VARIABLE_IDS: string[] = Object.values(DOOR_VARIABLE_IDS);
+
 function buildActionsFromStageActions(
   { actorId, beforeWorld, afterWorld }: RecordingState,
   action: Actions,
@@ -387,20 +392,28 @@ function buildActionsFromStageActions(
             return moveAction;
           }
           if ("variableValues" in values) {
-            const [key, value] = Object.entries(values.variableValues || {})[0];
-            if (existing.variableValues[key] === value) {
-              return null;
-            }
+            // Dragging a door's destination changes x and y together.
             const beforeActor = beforeStage.actors[actorId];
             const character = characters[existing.characterId];
-            const beforeValue =
-              beforeActor && character ? getVariableValue(beforeActor, character, key, "=") : null;
-            return {
-              type: "variable",
-              actorId: actorId,
-              variable: key,
-              ...variableOperationForChange(beforeValue, value ?? ""),
-            };
+            return Object.entries(values.variableValues || {}).flatMap(
+              ([key, value]): RuleAction[] => {
+                if (existing.variableValues[key] === value) {
+                  return [];
+                }
+                const beforeValue =
+                  beforeActor && character && !ABSOLUTE_ACTOR_VARIABLE_IDS.includes(key)
+                    ? getVariableValue(beforeActor, character, key, "=")
+                    : null;
+                return [
+                  {
+                    type: "variable",
+                    actorId: actorId,
+                    variable: key,
+                    ...variableOperationForChange(beforeValue, value ?? ""),
+                  },
+                ];
+              },
+            );
           }
 
           if ("transform" in values && (existing.transform ?? "0") !== (values.transform ?? "0")) {
