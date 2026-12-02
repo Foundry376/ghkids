@@ -28,15 +28,20 @@ export function removeEdgeBackground(
     edge.push(y * width, y * width + width - 1);
   }
 
-  // The most common edge color, grouping similar colors together.
-  const groups = new Map<number, number[]>();
-  for (const i of edge) {
-    const key = ((data[i * 4] >> 5) << 6) | ((data[i * 4 + 1] >> 5) << 3) | (data[i * 4 + 2] >> 5);
-    const group = groups.get(key) ?? [];
-    group.push(i);
-    groups.set(key, group);
+  // The most common edge color: the one the most edge pixels are within
+  // `tolerance` of. (Fixed color buckets would split a background whose noise
+  // straddles a bucket boundary, and let a sprite along one edge outvote it.)
+  // Trying a few hundred edge pixels as the color is plenty.
+  const near = (i: number, j: number) =>
+    Math.abs(data[i * 4] - data[j * 4]) <= tolerance &&
+    Math.abs(data[i * 4 + 1] - data[j * 4 + 1]) <= tolerance &&
+    Math.abs(data[i * 4 + 2] - data[j * 4 + 2]) <= tolerance;
+  const step = Math.ceil(edge.length / 256);
+  let common: number[] = [];
+  for (let k = 0; k < edge.length; k += step) {
+    const group = edge.filter((j) => near(edge[k], j));
+    if (group.length > common.length) common = group;
   }
-  const common = [...groups.values()].reduce((a, b) => (b.length > a.length ? b : a));
   const bg = [0, 1, 2].map(
     (c) => common.reduce((sum, i) => sum + data[i * 4 + c], 0) / common.length,
   );
