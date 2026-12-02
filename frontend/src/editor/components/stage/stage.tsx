@@ -257,9 +257,11 @@ function useGlobalHeldKeys(worldId: string, playbackRunning: boolean) {
         return;
       }
 
-      // Escape closes popovers and cancels editing, and leaves fullscreen.
-      // It isn't a key a game can use (the key picker has no Escape key).
-      if (event.key === "Escape") {
+      // While the game is stopped, Escape is the editor's key for closing
+      // popovers and cancelling, not game input. It still reaches a running
+      // game: the Choose Key dialog used to accept Escape, and games saved
+      // with an Escape rule should keep working.
+      if (event.key === "Escape" && !playbackRunningRef.current) {
         return;
       }
 
