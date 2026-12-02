@@ -814,6 +814,11 @@ export const Stage = ({
     if (!position) {
       return;
     }
+    // The cursor is over the stage, but rounding the dragged sprite's corner to
+    // a square can still land it a square past the edge, where it would be
+    // created (or moved) out of sight. Keep it on the stage.
+    position.x = Math.max(1, Math.min(stageWidth, position.x));
+    position.y = Math.max(1, Math.min(stageHeight, position.y));
     if ("actorIds" in ids) {
       onDropActorsAtPosition(ids, position, event.altKey ? "stamp-copy" : "move");
     } else if (ids.characterId) {
