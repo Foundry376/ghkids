@@ -47,6 +47,11 @@ export const KeypickerContainer = () => {
   };
 
   const _onKeyDown = (event: { key: string; preventDefault: () => void }) => {
+    // The game never sees Escape (see the stage's key handler), so a rule
+    // waiting for it could never run.
+    if (event.key === "Escape") {
+      return;
+    }
     setKey(canonicalKey(event.key));
     event.preventDefault();
   };

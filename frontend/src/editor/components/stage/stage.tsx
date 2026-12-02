@@ -257,6 +257,12 @@ function useGlobalHeldKeys(worldId: string, playbackRunning: boolean) {
         return;
       }
 
+      // Escape closes popovers and cancels editing, and leaves fullscreen.
+      // It isn't a key a game can use (the key picker has no Escape key).
+      if (event.key === "Escape") {
+        return;
+      }
+
       // Auto-repeat fires keydown over and over for a key that's already down,
       // so only the first one is worth dispatching.
       if (holdKeys(source, [canonicalKey(event.key)])) {
