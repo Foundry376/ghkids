@@ -746,6 +746,36 @@ describe("stage-helpers", () => {
         ).to.equal("stage1");
       });
 
+      describe("actor globals", () => {
+        // A rule recorded on "actor:a" keeps that stage id as its rule actor id.
+        // Here the rule actor was matched to a different copy, "actor:b".
+        const matched: { [id: string]: Actor } = {
+          "actor:a": { ...actors.actor1, id: "actor:b" },
+        };
+        const clicked = (id: string) => ({
+          globals: { ...globals, click: { ...globals.click, value: id } },
+          characters,
+        });
+
+        it("maps a matched stage actor to its rule actor id", () => {
+          expect(
+            resolveRuleValue({ globalId: "click" }, "=", matched, clicked("actor:b")),
+          ).to.equal("actor:a");
+        });
+
+        it("does not let an unmatched stage actor pass as the rule actor with the same id", () => {
+          expect(
+            resolveRuleValue({ globalId: "click" }, "=", matched, clicked("actor:a")),
+          ).to.equal(null);
+        });
+
+        it("keeps the stage id of an actor that isn't in the rule", () => {
+          expect(
+            resolveRuleValue({ globalId: "click" }, "=", matched, clicked("actor:c")),
+          ).to.equal("actor:c");
+        });
+      });
+
       it("should return undefined for missing global", () => {
         expect(resolveRuleValue({ globalId: "nonexistent" }, "=", actors, { globals, characters }))
           .to.be.undefined;
