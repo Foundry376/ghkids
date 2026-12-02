@@ -4,7 +4,7 @@ import React, { useCallback, useState } from "react";
 import { useDispatch } from "react-redux";
 
 
-import { MODALS, TOOLS } from "../constants/constants";
+import { MODALS, STAGE_CELL_SIZE, TOOLS } from "../constants/constants";
 
 import {
   changeCharacterAppearanceName,
@@ -31,8 +31,9 @@ import { useDraggableContainer } from "../../hooks/useDraggableContainer";
 import { useEditorSelector } from "../../hooks/redux";
 import { defaultAppearanceId } from "../utils/character-helpers";
 import { getSelectedActors } from "../utils/selectors";
+import { spriteDragOffsetForTileGrab } from "../utils/stage-helpers";
 import { makeId } from "../utils/utils";
-import Sprite from "./sprites/sprite";
+import Sprite, { DEFAULT_APPEARANCE_INFO } from "./sprites/sprite";
 import { TapToEditLabel } from "./tap-to-edit-label";
 
 interface LibraryItemProps {
@@ -68,16 +69,28 @@ const LibraryItem: React.FC<LibraryItemProps> = ({
       event.dataTransfer.effectAllowed = "copy";
 
       const el = event.target as HTMLElement;
-      const { top, left } = el.getBoundingClientRect();
-      const offset = {
-        dragLeft: event.clientX - left,
-        dragTop: event.clientY - top,
-      };
+      const imgEl = (el.tagName === "IMG" ? el : el.querySelector("img")) as HTMLImageElement;
+      const box = imgEl.getBoundingClientRect();
+      const { appearanceInfo } = character.spritesheet;
+      const info =
+        appearanceInfo?.[appearance || defaultAppearanceId(character.spritesheet)] ||
+        DEFAULT_APPEARANCE_INFO;
+      // Measured in the sprite's unzoomed pixels, not the shrunken tile's, so
+      // the stage can put the grabbed square of the sprite under the cursor.
+      const offset = spriteDragOffsetForTileGrab(
+        { x: event.clientX - box.left, y: event.clientY - box.top },
+        box,
+        info,
+      );
 
       const img = new Image();
-      const imgEl = (el.tagName === "IMG" ? el : el.querySelector("img")) as HTMLImageElement;
-      img.src = imgEl?.src || "";
-      event.dataTransfer.setDragImage(img, offset.dragLeft, offset.dragTop);
+      img.src = imgEl.src;
+      const naturalScale = imgEl.naturalWidth / (info.width * STAGE_CELL_SIZE) || 1;
+      event.dataTransfer.setDragImage(
+        img,
+        offset.dragLeft * naturalScale,
+        offset.dragTop * naturalScale,
+      );
 
       event.dataTransfer.setData("drag-offset", JSON.stringify(offset));
       if (dragType) {
@@ -90,7 +103,7 @@ const LibraryItem: React.FC<LibraryItemProps> = ({
         );
       }
     },
-    [character.id, appearance, dragType],
+    [character, appearance, dragType],
   );
 
   const { spritesheet } = character;
