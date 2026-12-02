@@ -198,6 +198,8 @@ export const Library: React.FC = () => {
   );
 
   const onClickCharactersBackground = (event: React.MouseEvent<unknown>) => {
+    // Clicks on a character bubble up to here; only the empty background makes a copy.
+    if (event.target !== event.currentTarget) return;
     if (
       ui.selectedToolId === TOOLS.STAMP &&
       ui.stampToolItem &&
@@ -218,6 +220,8 @@ export const Library: React.FC = () => {
   };
 
   const onClickAppearancesBackground = (event: React.MouseEvent<unknown>) => {
+    // Clicks on an appearance bubble up to here; only the empty background makes a copy.
+    if (event.target !== event.currentTarget) return;
     if (
       ui.selectedToolId === TOOLS.STAMP &&
       ui.stampToolItem &&
