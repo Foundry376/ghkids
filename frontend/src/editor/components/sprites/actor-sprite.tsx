@@ -6,7 +6,7 @@ import {
   pointApplyingTransform,
   transformSwapsDimensions,
 } from "../../utils/stage-helpers";
-import VariableOverlay from "../modal-paint/variable-overlay";
+import VariableOverlay, { STAGE_VARIABLE_LABEL_HEIGHT } from "../modal-paint/variable-overlay";
 import { EMPTY_DRAG_IMAGE } from "../stage/stage";
 import { DEFAULT_APPEARANCE_INFO, SPRITE_TRANSFORM_CSS } from "./sprite";
 
@@ -68,6 +68,8 @@ const ActorSprite = (props: {
   ) => void;
   transitionDuration?: number;
   skipTransition?: boolean;
+  /** Stage size in cells, so variable labels can stay inside the stage. */
+  stageSize?: { width: number; height: number };
 }) => {
   const {
     actor,
@@ -81,6 +83,7 @@ const ActorSprite = (props: {
     onMouseUp,
     onDoubleClick,
     onStartDrag,
+    stageSize,
   } = props;
 
   const transitionDuration = skipTransition ? 0 : transitionDurationProp;
@@ -177,71 +180,102 @@ const ActorSprite = (props: {
   }
 
   const variableOverlay = info.variableOverlay || { showVariables: false, visibleVariables: {} };
-  const shouldShowVariables = Object.keys(variableOverlay.visibleVariables).some(
+  const variableLabelCount = Object.keys(character.variables || {}).filter(
     (key) => variableOverlay.visibleVariables[key],
-  );
+  ).length;
+
+  const left = (actor.position.x - 1 - info.anchor.x) * STAGE_CELL_SIZE;
+  // Y-up world (1-indexed): anchor pixel sits at world row position.y.
+  // Sprite-pixel space stays Y-down (image top-left = (0,0)), so the
+  // sprite's bottom edge is (info.height - 1 - anchor.y) cells below
+  // the anchor cell's bottom edge at (position.y - 1) * cell.
+  const bottom = (actor.position.y + info.anchor.y - info.height) * STAGE_CELL_SIZE;
+  const width = info.width * STAGE_CELL_SIZE;
+  const height = info.height * STAGE_CELL_SIZE;
+
+  // Keep the variable labels inside the stage: line them up with the sprite's
+  // outer edge in the first and last columns, and draw them over the sprite
+  // when there isn't room for them above it.
+  const atLeftEdge = !!stageSize && left < STAGE_CELL_SIZE;
+  const atRightEdge = !!stageSize && left + width > (stageSize.width - 1) * STAGE_CELL_SIZE;
+  const roomAbove = stageSize ? stageSize.height * STAGE_CELL_SIZE - (bottom + height) : Infinity;
 
   return (
-    <div
-      className="animated"
-      style={{
-        position: "absolute",
-        zIndex: selected ? 1000 : zIndex,
-        transitionDuration: `${transitionDuration}ms`,
-        left: (actor.position.x - 1 - info.anchor.x) * STAGE_CELL_SIZE,
-        // Y-up world (1-indexed): anchor pixel sits at world row position.y.
-        // Sprite-pixel space stays Y-down (image top-left = (0,0)), so the
-        // sprite's bottom edge is (info.height - 1 - anchor.y) cells below
-        // the anchor cell's bottom edge at (position.y - 1) * cell.
-        bottom: (actor.position.y + info.anchor.y - info.height) * STAGE_CELL_SIZE,
-        pointerEvents: "none",
-      }}
-    >
-      <img
-        draggable={!!dragActorIds}
-        data-stage-character-id={character.id}
-        onDragStart={onDragStart}
-        onMouseUp={(event) => {
-          if (isEventInFilledSquare(event)) {
-            onMouseUp?.(event);
-          }
-        }}
-        onClick={(event) => {
-          if (isEventInFilledSquare(event)) {
-            onClick?.(event);
-          }
-        }}
-        onDoubleClick={(event) => {
-          if (isEventInFilledSquare(event)) {
-            onDoubleClick?.(event);
-          }
-        }}
-        src={data}
-        className={`sprite ${selected ? "outlined" : ""}`}
+    <>
+      <div
+        className="animated"
         style={{
-          transform: SPRITE_TRANSFORM_CSS[actor.transform ?? "0"],
-          transformOrigin: `${((info.anchor.x + 0.5) / info.width) * 100}% ${((info.anchor.y + 0.5) / info.height) * 100}%`,
-          transitionProperty: "transform",
+          position: "absolute",
+          zIndex: selected ? 1000 : zIndex,
           transitionDuration: `${transitionDuration}ms`,
-          pointerEvents: "auto",
-          cursor: dragActorIds ? "grab" : undefined,
+          left,
+          bottom,
+          pointerEvents: "none",
         }}
-      />
-      {shouldShowVariables && (
-        <VariableOverlay
-          character={character}
-          actor={actor}
-          showVariables={true}
-          visibleVariables={variableOverlay.visibleVariables}
-          pixelSize={1}
-          imageData={{
-            width: info.width * STAGE_CELL_SIZE,
-            height: info.height * STAGE_CELL_SIZE,
+      >
+        <img
+          draggable={!!dragActorIds}
+          data-stage-character-id={character.id}
+          onDragStart={onDragStart}
+          onMouseUp={(event) => {
+            if (isEventInFilledSquare(event)) {
+              onMouseUp?.(event);
+            }
           }}
-          stageContext={true}
+          onClick={(event) => {
+            if (isEventInFilledSquare(event)) {
+              onClick?.(event);
+            }
+          }}
+          onDoubleClick={(event) => {
+            if (isEventInFilledSquare(event)) {
+              onDoubleClick?.(event);
+            }
+          }}
+          src={data}
+          className={`sprite ${selected ? "outlined" : ""}`}
+          style={{
+            transform: SPRITE_TRANSFORM_CSS[actor.transform ?? "0"],
+            transformOrigin: `${((info.anchor.x + 0.5) / info.width) * 100}% ${((info.anchor.y + 0.5) / info.height) * 100}%`,
+            transitionProperty: "transform",
+            transitionDuration: `${transitionDuration}ms`,
+            pointerEvents: "auto",
+            cursor: dragActorIds ? "grab" : undefined,
+          }}
         />
+      </div>
+      {variableLabelCount > 0 && (
+        // A sibling of the sprite rather than a child, so the labels draw above
+        // neighboring sprites whatever the characters' draw order is.
+        <div
+          className="animated"
+          style={{
+            position: "absolute",
+            zIndex: 1001,
+            transitionDuration: `${transitionDuration}ms`,
+            left,
+            bottom,
+            width,
+            height,
+            pointerEvents: "none",
+          }}
+        >
+          <VariableOverlay
+            character={character}
+            actor={actor}
+            showVariables={true}
+            visibleVariables={variableOverlay.visibleVariables}
+            pixelSize={1}
+            imageData={{ width, height }}
+            stageContext={true}
+            stagePlacement={{
+              align: atLeftEdge === atRightEdge ? "center" : atLeftEdge ? "left" : "right",
+              inside: roomAbove < variableLabelCount * STAGE_VARIABLE_LABEL_HEIGHT,
+            }}
+          />
+        </div>
       )}
-    </div>
+    </>
   );
 };
 

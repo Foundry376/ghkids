@@ -9,7 +9,13 @@ interface VariableOverlayProps {
   pixelSize: number;
   imageData: Pick<ImageData, "width" | "height"> | null;
   stageContext?: boolean;
+  /** On the stage: which side of the sprite to line the labels up with, and whether
+   * to draw them over the sprite instead of above it (when there's no room above). */
+  stagePlacement?: { align: "left" | "center" | "right"; inside: boolean };
 }
+
+/** Height of one on-stage variable label, including the gap below it. */
+export const STAGE_VARIABLE_LABEL_HEIGHT = 20;
 
 const VariableOverlay: React.FC<VariableOverlayProps> = ({
   character,
@@ -18,6 +24,7 @@ const VariableOverlay: React.FC<VariableOverlayProps> = ({
   pixelSize,
   imageData,
   stageContext,
+  stagePlacement = { align: "center", inside: false },
 }) => {
   if (!character || !imageData) {
     return null;
@@ -37,14 +44,20 @@ const VariableOverlay: React.FC<VariableOverlayProps> = ({
       <div
         style={{
           position: "absolute",
-          left: "50%",
-          top: -22 - (visibleVariableKeys.length - 1) * 18, // stack above sprite
-          transform: "translateX(-50%)",
+          left: { left: 0, center: "50%", right: undefined }[stagePlacement.align],
+          right: stagePlacement.align === "right" ? 0 : undefined,
+          // stack above the sprite, or over its top when there's no room above
+          top: stagePlacement.inside
+            ? 0
+            : -visibleVariableKeys.length * STAGE_VARIABLE_LABEL_HEIGHT,
+          transform: stagePlacement.align === "center" ? "translateX(-50%)" : undefined,
           pointerEvents: "none",
           zIndex: 10,
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
+          alignItems: { left: "flex-start", center: "center", right: "flex-end" }[
+            stagePlacement.align
+          ],
         }}
       >
         {visibleVariableKeys.map((variableId) => {
@@ -59,7 +72,8 @@ const VariableOverlay: React.FC<VariableOverlayProps> = ({
                 color: "white",
                 padding: "1px 4px",
                 borderRadius: 2,
-                fontSize: 9,
+                fontSize: 11,
+                lineHeight: "14px",
                 fontFamily: "monospace",
                 whiteSpace: "nowrap",
                 border: "1px solid rgba(255, 255, 255, 0.15)",

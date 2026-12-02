@@ -1475,6 +1475,7 @@ export const Stage = ({
         skipTransition={didWrap}
         character={character}
         actor={actor}
+        stageSize={{ width: stageWidth, height: stageHeight }}
         dragActorIds={
           draggable && !playback.running
             ? selected.includes(actor)
