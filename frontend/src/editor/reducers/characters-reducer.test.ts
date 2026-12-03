@@ -17,9 +17,13 @@ import {
 } from "../actions/characters-actions";
 import { deleteCharacter } from "../actions/characters-actions";
 import { deleteCharacterVariable } from "../actions/characters-actions";
+import { finishRecording } from "../actions/recording-actions";
 import { deleteGlobal } from "../actions/world-actions";
+import * as Types from "../constants/action-types";
+import * as fixtures from "../utils/__tests__/test-fixtures";
 import charactersReducer from "./characters-reducer";
 import initialState from "./initial-state";
+import recordingReducer from "./recording-reducer";
 
 /**
  * The third arg of `charactersReducer` only reads `recording`, which
@@ -501,5 +505,31 @@ describe("characters-reducer CREATE_CHARACTER_FLOW_CONTAINER", () => {
     const next = reduce(state, createCharacterFlowContainer("hero", { id: "box" }));
     const idle = next.hero.rules[0] as { rules: RuleTreeItem[] };
     expect(idle.rules.map((r) => r.id)).to.deep.equal(["box", "existing"]);
+  });
+});
+
+describe("characters-reducer FINISH_RECORDING", () => {
+  it("adds the recorded rule at the top of the idle rules, named Untitled Rule", () => {
+    const hero = fixtures.makeActor({ id: "hero", characterId: "hero", position: { x: 2, y: 2 } });
+    const world = fixtures.makeWorld({
+      stage: fixtures.makeStage({ id: "stage-1", actors: { hero } }),
+    });
+    const existing = makeRule({ id: "existing", mainActorId: "a", actors: {} });
+    const characters: Characters = {
+      hero: makeCharacter({
+        id: "hero",
+        rules: [{ id: "idle", type: "group-event", event: "idle", rules: [existing] }],
+      }),
+    };
+    const editorState = { ...initialState, world, characters } as unknown as EditorState;
+    const recording = recordingReducer(
+      initialState.recording,
+      { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "hero", actor: hero },
+      editorState,
+    );
+
+    const next = charactersReducer(characters, finishRecording(), { ...editorState, recording });
+    const idle = next.hero.rules[0] as { rules: Rule[] };
+    expect(idle.rules.map((r) => r.name)).to.deep.equal(["Untitled Rule", "Rule existing"]);
   });
 });

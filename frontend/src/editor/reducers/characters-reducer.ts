@@ -176,12 +176,7 @@ export default function charactersReducer(
       ) as RuleTreeEventItem;
       const rulesWithinIdle: RuleTreeItem[] = idleContainer ? idleContainer.rules : rules;
 
-      // The recording controls ask the server to suggest a name before finishing.
-      rulesWithinIdle.unshift({
-        ...recordedRule,
-        id: makeId("rule"),
-        name: action.name || "Untitled Rule",
-      });
+      rulesWithinIdle.unshift({ ...recordedRule, id: makeId("rule"), name: "Untitled Rule" });
       return u.updateIn(recording.characterId, { rules }, state);
     }
     default:

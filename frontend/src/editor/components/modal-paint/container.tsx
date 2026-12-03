@@ -158,7 +158,9 @@ const PaintContainer: React.FC = () => {
     reduxDispatch(paintCharacterAppearance(null));
 
     // If the anchor square moved, shift every rule and placed actor that uses
-    // this appearance so the artwork stays in exactly the same squares.
+    // this appearance so the artwork stays in exactly the same squares. Both
+    // anchors are in the coordinates of the image that was opened, so trimming
+    // empty squares off the saved image doesn't count as a move.
     const prevAnchor = character.spritesheet.appearanceInfo?.[appearanceId]?.anchor || {
       x: 0,
       y: 0,
@@ -171,7 +173,7 @@ const PaintContainer: React.FC = () => {
           characterId,
           appearanceId,
           prevAnchor,
-          saveData.anchorSquare,
+          saveData.anchorInOpenedImage,
         ),
       );
       reduxDispatch(
