@@ -1,0 +1,33 @@
+Versilian Community Sample Library (VCSL)
+
+by Versilian Studios (Sam Gossner)
+https://github.com/sgossner/VCSL
+
+------------------------------
+
+License: Creative Commons Zero, CC0 1.0 Universal
+http://creativecommons.org/publicdomain/zero/1.0/
+
+The VCSL samples are dedicated to the public domain. Credit is not required.
+
+------------------------------
+
+These sounds were trimmed, shortened, mixed to mono, normalized and converted
+to MP3 for Codako. Original files:
+
+kick.mp3              Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v3_rr1_Sum.wav
+snare.mp3             Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitNS_v4_rr1_Mid.wav
+hi-hat.mp3            Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v2_rr1_Mid.wav
+clap.mp3              Idiophones/Struck Idiophones/Claps/Clap_rr1.wav
+crash-cymbal.mp3      Idiophones/Struck Idiophones/Clash Cymbals 1/cymbal_crash1_mf1.wav
+tom.mp3               Membranophones/Struck Membranophones/Tom 1/Mallet/TomH_HitM_v3_rr1_Mid.wav
+cowbell.mp3           Idiophones/Struck Idiophones/Cowbells/Cowbell1_Hit_v3_rr1_Mid.wav
+tambourine.mp3        Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v2_rr1_Mid.wav
+woodblock.mp3         Idiophones/Struck Idiophones/Woodblock/wood_click_ff.wav
+xylophone-c.mp3       Idiophones/Struck Idiophones/Xylophone/Hard Mallets/Xylo_Hard_C5_ff_01_far.wav
+xylophone-g.mp3       Idiophones/Struck Idiophones/Xylophone/Hard Mallets/Xylo_Hard_G5_ff_01_far.wav
+xylophone-high-c.mp3  Idiophones/Struck Idiophones/Xylophone/Hard Mallets/Xylo_Hard_C6_ff_01_far.wav
+glockenspiel.mp3      Idiophones/Struck Idiophones/Glockenspiel/glock_loud_C6_01.wav
+piano-c.mp3           Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_C4_vl2_rr1.wav
+piano-g.mp3           Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_G4_vl2_rr1.wav
+piano-high-c.mp3      Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_C5_vl2_rr1.wav

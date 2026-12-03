@@ -1,4 +1,4 @@
-import { createStore, compose, applyMiddleware, Store, StoreEnhancer } from "redux";
+import { createStore, compose, applyMiddleware, Middleware, Store, StoreEnhancer } from "redux";
 import thunk from "redux-thunk";
 import { EditorState } from "../../types";
 import rootReducer from "../reducers";
@@ -10,15 +10,21 @@ declare global {
   }
 }
 
-function configureStoreProd(initialState: EditorState): Store<EditorState> {
+function configureStoreProd(
+  initialState: EditorState,
+  middleware: Middleware[] = []
+): Store<EditorState> {
   return createStore(
     rootReducer,
     initialState,
-    compose(applyMiddleware(thunk, undoRedoMiddleware)) as StoreEnhancer
+    compose(applyMiddleware(thunk, undoRedoMiddleware, ...middleware)) as StoreEnhancer
   );
 }
 
-function configureStoreDev(initialState: EditorState): Store<EditorState> {
+function configureStoreDev(
+  initialState: EditorState,
+  middleware: Middleware[] = []
+): Store<EditorState> {
   const composeEnhancers = window.__REDUX_DEVTOOLS_EXTENSION_COMPOSE__ || compose;
   const store = createStore(
     rootReducer,
@@ -28,7 +34,8 @@ function configureStoreDev(initialState: EditorState): Store<EditorState> {
         // note this is slow af
         // reduxImmutableStateInvariant(),
         thunk,
-        undoRedoMiddleware
+        undoRedoMiddleware,
+        ...middleware
       )
     ) as StoreEnhancer
   );
@@ -45,7 +52,11 @@ function configureStoreDev(initialState: EditorState): Store<EditorState> {
   return store;
 }
 
-const configureStore: (initialState: EditorState) => Store<EditorState> =
+/** `middleware` runs after the editor's own, and sees each plain action. */
+const configureStore: (
+  initialState: EditorState,
+  middleware?: Middleware[]
+) => Store<EditorState> =
   import.meta.env.PROD ? configureStoreProd : configureStoreDev;
 
 export default configureStore;

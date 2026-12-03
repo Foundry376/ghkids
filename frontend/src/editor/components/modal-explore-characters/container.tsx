@@ -8,6 +8,7 @@ import { useEditorSelector } from "../../../hooks/redux";
 import { upsertCharacter } from "../../actions/characters-actions";
 import { dismissModal } from "../../actions/ui-actions";
 import { MODALS } from "../../constants/constants";
+import { cloneCharacter } from "../../utils/character-helpers";
 import { makeId } from "../../utils/utils";
 import Sprite from "../sprites/sprite";
 
@@ -75,7 +76,7 @@ export const ExploreCharactersContainer = () => {
 
   const _onAddCharacter = (character: Character) => {
     const id = makeId("character");
-    dispatch(upsertCharacter(id, { ...character, id }));
+    dispatch(upsertCharacter(id, cloneCharacter(character, id)));
   };
 
   return (

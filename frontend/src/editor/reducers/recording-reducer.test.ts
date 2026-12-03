@@ -1,7 +1,9 @@
 import { expect } from "chai";
 
 import { EditorState, RecordingState, RuleCondition, WorldMinimal } from "../../types";
-import { upsertGlobal } from "../actions/world-actions";
+import { updateRecordingActions } from "../actions/recording-actions";
+import { changeActors } from "../actions/stage-actions";
+import { setStageVariableValue, upsertGlobal } from "../actions/world-actions";
 import * as Types from "../constants/action-types";
 import { WORLDS } from "../constants/constants";
 import {
@@ -20,15 +22,34 @@ import recordingReducer, { beforeWorldShowingCondition } from "./recording-reduc
 (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.UPDEEP_MODE =
   "dangerously_never_freeze";
 
-const hero = makeActor({ id: "hero", characterId: "hero-char", position: { x: 2, y: 2 } });
-const world = makeWorld({
-  stage: makeStage({ id: "stage-1", actors: { hero } }),
-  globals: makeGlobals({ score: { id: "score", name: "Score", value: "0" } }),
+const hero = makeActor({
+  id: "hero",
+  characterId: "hero-char",
+  position: { x: 2, y: 2 },
+  variableValues: { coins: "3" },
 });
+const world = {
+  ...makeWorld({
+    stage: makeStage({ id: "stage-1", actors: { hero }, variableValues: { round: "1" } }),
+    globals: makeGlobals({
+      score: { id: "score", name: "Score", value: "0" },
+      player: { id: "player", name: "Player", value: "Ada" },
+    }),
+  }),
+  stageVariables: { round: { id: "round", name: "Round" } },
+};
 const entireState = {
   ...initialState,
   world,
-  characters: { "hero-char": makeCharacter({ id: "hero-char" }) },
+  characters: {
+    "hero-char": makeCharacter({
+      id: "hero-char",
+      variables: {
+        coins: { id: "coins", name: "Coins", defaultValue: "0" },
+        lives: { id: "lives", name: "Lives", defaultValue: "3" },
+      },
+    }),
+  },
 } as unknown as EditorState;
 
 function startRecording(): RecordingState {
@@ -104,6 +125,112 @@ describe("recordingReducer", () => {
       expect(getCurrentStageForWorld(next.afterWorld)?.actors.hero).to.exist;
     });
 
+    it("records going down by one as Subtract 1", () => {
+      const next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "score", { value: "-1" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([
+        { type: "global", global: "score", operation: "subtract", value: { constant: "1" } },
+      ]);
+      expect(next.afterWorld.globals.score.value).to.equal("-1");
+    });
+
+    it("records going up by one as Add 1", () => {
+      const next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "score", { value: "1" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([
+        { type: "global", global: "score", operation: "add", value: { constant: "1" } },
+      ]);
+      expect(next.afterWorld.globals.score.value).to.equal("1");
+    });
+
+    it("keeps Put for a change bigger than one", () => {
+      const next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "score", { value: "2" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([
+        { type: "global", global: "score", operation: "set", value: { constant: "2" } },
+      ]);
+    });
+
+    it("keeps Put for values that aren't numbers", () => {
+      let next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "player", { value: "Bob" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([
+        { type: "global", global: "player", operation: "set", value: { constant: "Bob" } },
+      ]);
+      // An emptied box isn't 0, so 0 -> "" -> 1 doesn't count up from it either.
+      next = recordingReducer(
+        next,
+        upsertGlobal(WORLDS.AFTER, "score", { value: "" }),
+        entireState,
+      );
+      expect(next.actions![1]).to.deep.equal({
+        type: "global",
+        global: "score",
+        operation: "set",
+        value: { constant: "" },
+      });
+    });
+
+    it("compares a second edit with the before picture, not the first edit", () => {
+      let next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "score", { value: "1" }),
+        entireState,
+      );
+      next = recordingReducer(
+        next,
+        upsertGlobal(WORLDS.AFTER, "score", { value: "2" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([
+        { type: "global", global: "score", operation: "set", value: { constant: "2" } },
+      ]);
+      next = recordingReducer(
+        next,
+        upsertGlobal(WORLDS.AFTER, "score", { value: "1" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([
+        { type: "global", global: "score", operation: "add", value: { constant: "1" } },
+      ]);
+    });
+
+    it("keeps an Add the kid chose when the box re-sends the value it shows", () => {
+      let next = recordingReducer(
+        startRecording(),
+        upsertGlobal(WORLDS.AFTER, "score", { value: "5" }),
+        entireState,
+      );
+      next = recordingReducer(
+        next,
+        updateRecordingActions([
+          { type: "global", global: "score", operation: "add", value: { constant: "5" } },
+        ]),
+        entireState,
+      );
+      // Leaving the box commits what it shows, which is unchanged.
+      next = recordingReducer(
+        next,
+        upsertGlobal(WORLDS.AFTER, "score", { value: "5" }),
+        entireState,
+      );
+      expect(next.actions).to.deep.equal([
+        { type: "global", global: "score", operation: "add", value: { constant: "5" } },
+      ]);
+    });
+
     it("doesn't record edits to the live world", () => {
       const next = recordingReducer(
         startRecording(),
@@ -134,6 +261,140 @@ function appearanceCondition(overrides: Partial<RuleCondition> = {}): RuleCondit
 }
 
 const appearanceIn = (world: WorldMinimal) => getCurrentStageForWorld(world)!.actors.b!.appearance;
+
+describe("recordingReducer: editing an actor's variable in the after picture", () => {
+  const changeHero = (values: Record<string, string>) =>
+    changeActors(
+      { worldId: WORLDS.AFTER, stageId: "stage-1", actorIds: ["hero"] },
+      { variableValues: values },
+    );
+
+  it("records going up by one as Add 1", () => {
+    const next = recordingReducer(startRecording(), changeHero({ coins: "4" }), entireState);
+    expect(next.actions).to.deep.equal([
+      {
+        type: "variable",
+        actorId: "hero",
+        variable: "coins",
+        operation: "add",
+        value: { constant: "1" },
+      },
+    ]);
+    expect(getCurrentStageForWorld(next.afterWorld)!.actors.hero.variableValues.coins).to.equal(
+      "4",
+    );
+  });
+
+  it("compares with the character's default when the actor has no value of its own", () => {
+    const next = recordingReducer(startRecording(), changeHero({ lives: "2" }), entireState);
+    expect(next.actions).to.deep.equal([
+      {
+        type: "variable",
+        actorId: "hero",
+        variable: "lives",
+        operation: "subtract",
+        value: { constant: "1" },
+      },
+    ]);
+  });
+
+  it("keeps Put for a change bigger than one", () => {
+    const next = recordingReducer(startRecording(), changeHero({ coins: "10" }), entireState);
+    expect(next.actions).to.deep.equal([
+      {
+        type: "variable",
+        actorId: "hero",
+        variable: "coins",
+        operation: "set",
+        value: { constant: "10" },
+      },
+    ]);
+  });
+});
+
+describe("recordingReducer: moving a door's destination in the after picture", () => {
+  const door = makeActor({
+    id: "door",
+    characterId: "door-char",
+    position: { x: 4, y: 4 },
+    variableValues: { "door-dest-x": "5", "door-dest-y": "4" },
+  });
+  const doorState = {
+    ...entireState,
+    world: {
+      ...world,
+      stages: { "stage-1": { ...world.stages["stage-1"], actors: { hero, door } } },
+    },
+    characters: {
+      ...entireState.characters,
+      "door-char": makeCharacter({
+        id: "door-char",
+        kind: "door",
+        variables: {
+          "door-dest-x": { id: "door-dest-x", name: "Destination X", defaultValue: "0" },
+          "door-dest-y": { id: "door-dest-y", name: "Destination Y", defaultValue: "0" },
+        },
+      }),
+    },
+  } as unknown as EditorState;
+
+  it("records Put for a move of one square, with both coordinates", () => {
+    const recording = recordingReducer(
+      initialState.recording,
+      { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "door-char", actor: door },
+      doorState,
+    );
+    const next = recordingReducer(
+      recording,
+      changeActors(
+        { worldId: WORLDS.AFTER, stageId: "stage-1", actorIds: ["door"] },
+        { variableValues: { "door-dest-x": "6", "door-dest-y": "5" } },
+      ),
+      doorState,
+    );
+    expect(next.actions).to.deep.equal([
+      {
+        type: "variable",
+        actorId: "door",
+        variable: "door-dest-x",
+        operation: "set",
+        value: { constant: "6" },
+      },
+      {
+        type: "variable",
+        actorId: "door",
+        variable: "door-dest-y",
+        operation: "set",
+        value: { constant: "5" },
+      },
+    ]);
+  });
+});
+
+describe("recordingReducer: editing a Level variable in the after picture", () => {
+  it("records going up by one as Add 1", () => {
+    const next = recordingReducer(
+      startRecording(),
+      setStageVariableValue(WORLDS.AFTER, "stage-1", "round", "2"),
+      entireState,
+    );
+    expect(next.actions).to.deep.equal([
+      { type: "stageVariable", stageVariable: "round", operation: "add", value: { constant: "1" } },
+    ]);
+    expect(next.afterWorld.stages["stage-1"].variableValues.round).to.equal("2");
+  });
+
+  it("keeps Put for a change bigger than one", () => {
+    const next = recordingReducer(
+      startRecording(),
+      setStageVariableValue(WORLDS.AFTER, "stage-1", "round", "5"),
+      entireState,
+    );
+    expect(next.actions).to.deep.equal([
+      { type: "stageVariable", stageVariable: "round", operation: "set", value: { constant: "5" } },
+    ]);
+  });
+});
 
 describe("beforeWorldShowingCondition", () => {
   it("draws the actor with the appearance an 'appearance is' condition asks for", () => {

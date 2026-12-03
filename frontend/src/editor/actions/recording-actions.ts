@@ -106,16 +106,14 @@ export type ActionCancelRecording = {
   type: "CANCEL_RECORDING";
 };
 
-export function finishRecording(name?: string): ActionFinishRecording {
+export function finishRecording(): ActionFinishRecording {
   return {
     type: types.FINISH_RECORDING,
-    name,
   };
 }
 
 export type ActionFinishRecording = {
   type: "FINISH_RECORDING";
-  name?: string;
 };
 
 export function setRecordingExtent(extent: RuleExtent): ActionSetRecordingExtent {
