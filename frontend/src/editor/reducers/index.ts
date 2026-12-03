@@ -2,7 +2,7 @@ import { EditorState } from "../../types";
 import { Actions } from "../actions";
 import * as Types from "../constants/action-types";
 import { undoRedoReducerFactory } from "../utils/undo-redo";
-import { rewindWorldToStart } from "../utils/world-operator";
+import { canRewindToStart, rewindWorldToStart } from "../utils/world-operator";
 import characterZOrderReducer from "./character-z-order-reducer";
 import charactersReducer from "./characters-reducer";
 import InitialState from "./initial-state";
@@ -25,7 +25,7 @@ const reducerMap = {
 // it was in when the last edit was made (edits clear the history), which is
 // exactly the state the diff was computed against.
 function rewindWorldForUndoRedo(state: EditorState): EditorState {
-  if (!state.world || !state.world.history || state.world.history.length === 0) {
+  if (!state.world || !canRewindToStart(state.world)) {
     return state;
   }
   return Object.assign({}, state, {

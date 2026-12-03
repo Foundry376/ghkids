@@ -13,6 +13,7 @@ import {
 import { updatePlaybackState } from "../../actions/ui-actions";
 import { SPEED_OPTIONS } from "../../constants/constants";
 import { forgivingPress } from "../../utils/pointer";
+import { canRewindToStart } from "../../utils/world-operator";
 import TickClock from "./tick-clock";
 
 interface StageControlsProps {
@@ -82,11 +83,12 @@ const StageControls: React.FC<StageControlsProps> = ({
       <div style={{ flex: 1 }} />
 
       <div className={classNames("center transport-controls", { "is-playing": running })} data-tutorial-id="controls">
-        {/* Reset - black like the clock, distinct from rewind: jumps back fast and stops */}
+        {/* Reset - black like the clock, distinct from rewind: jumps back fast and stops.
+            It goes back to where the run started even when the history doesn't reach that far. */}
         {!readonly && (
           <Button
             className="transport-btn transport-black"
-            disabled={world.history && world.history.length === 0}
+            disabled={!canRewindToStart(world)}
             {...forgivingPress(() => dispatch(rewindAllGameState(world.id)), { fireOn: "press" })}
           >
             <svg width="18" height="18" viewBox="0 0 14 14" fill="currentColor">
