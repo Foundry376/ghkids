@@ -1,13 +1,21 @@
 import { expect } from "chai";
+import { applyMiddleware, createStore } from "redux";
 import { EditorState } from "../../types";
-import { recordInputForGameState } from "../actions/stage-actions";
-import { selectStageId, updateTutorialState } from "../actions/ui-actions";
+import {
+  advanceGameState,
+  changeActors,
+  recordInputForGameState,
+  rewindAllGameState,
+  stepBackGameState,
+} from "../actions/stage-actions";
+import { selectStageId, updatePlaybackState, updateTutorialState } from "../actions/ui-actions";
 import { setStageVariableValue } from "../actions/world-actions";
 import { SELECT_TOOL_ID } from "../constants/action-types";
 import { TOOLS, WORLDS } from "../constants/constants";
 import rootReducer from "../reducers";
 import initialState from "../reducers/initial-state";
-import { hasSavedContentChanged } from "./saved-content";
+import { movementOnIdleScenario } from "./__tests__/scenarios/basic-scenarios";
+import { hasSavedContentChanged, savedContentMiddleware } from "./saved-content";
 
 describe("hasSavedContentChanged", () => {
   const stageId = Object.keys(initialState.world.stages)[0];
@@ -74,5 +82,98 @@ describe("hasSavedContentChanged", () => {
   it("notices a change to the characters", () => {
     const next = { ...initialState, characters: { ...initialState.characters } };
     expect(hasSavedContentChanged(initialState, next)).to.equal(true);
+  });
+
+  describe("playing the game", () => {
+    // A game with one actor that moves right on every tick.
+    const { world, characters } = movementOnIdleScenario();
+    const opened = { ...initialState, world, characters } as EditorState;
+    const actorSelection = {
+      worldId: WORLDS.ROOT,
+      stageId: Object.keys(world.stages)[0],
+      actorIds: ["actor-1"],
+    };
+
+    const dispatchAll = (state: EditorState, actions: Parameters<typeof rootReducer>[1][]) =>
+      actions.reduce((s, action) => {
+        const next = reduce(s, action);
+        expect(hasSavedContentChanged(s, next, action.type), action.type).to.equal(false);
+        return next;
+      }, state);
+
+    it("ignores starting, ticking, stopping, stepping back and rewinding", () => {
+      const played = dispatchAll(opened, [
+        updatePlaybackState({ running: true }),
+        advanceGameState(WORLDS.ROOT, { clearInput: true }),
+        advanceGameState(WORLDS.ROOT, { clearInput: true }),
+        advanceGameState(WORLDS.ROOT, { clearInput: true }),
+        updatePlaybackState({ running: false }),
+        stepBackGameState(WORLDS.ROOT),
+        rewindAllGameState(WORLDS.ROOT),
+      ]);
+      // The game really did move and come back.
+      expect(played.world.history).to.have.length(0);
+      expect(played.world.stages).to.deep.equal(opened.world.stages);
+      // Without the action, a tick looks like any other change to a stage.
+      const ticked = reduce(opened, advanceGameState(WORLDS.ROOT));
+      expect(ticked.world.history).to.have.length(1);
+      expect(hasSavedContentChanged(opened, ticked)).to.equal(true);
+    });
+
+    it("ignores starting the game with keys held down", () => {
+      const holding = reduce(
+        opened,
+        recordInputForGameState(WORLDS.ROOT, { keys: { ArrowLeft: true } }),
+      );
+      dispatchAll(holding, [updatePlaybackState({ running: true })]);
+    });
+
+    it("notices an edit made while the game is stopped partway through", () => {
+      const midGame = dispatchAll(opened, [
+        advanceGameState(WORLDS.ROOT),
+        advanceGameState(WORLDS.ROOT),
+      ]);
+      const edited = reduce(midGame, changeActors(actorSelection, { position: { x: 0, y: 0 } }));
+      expect(hasSavedContentChanged(midGame, edited, "UPSERT_ACTORS")).to.equal(true);
+    });
+
+    it("notices a change to the game's speed", () => {
+      const action = updatePlaybackState({ speed: 250 });
+      const next = reduce(opened, action);
+      expect(next.ui.playback.speed).to.equal(250);
+      expect(hasSavedContentChanged(opened, next, action.type)).to.equal(true);
+    });
+
+    describe("savedContentMiddleware", () => {
+      const storeFor = (state: EditorState) => {
+        let changes = 0;
+        const store = createStore(
+          rootReducer,
+          state,
+          applyMiddleware(savedContentMiddleware(() => changes++)),
+        );
+        return { store, changes: () => changes };
+      };
+
+      it("doesn't report a game that was only played", () => {
+        const { store, changes } = storeFor(opened);
+        store.dispatch(updatePlaybackState({ running: true }));
+        store.dispatch(advanceGameState(WORLDS.ROOT, { clearInput: true }));
+        store.dispatch(advanceGameState(WORLDS.ROOT, { clearInput: true }));
+        store.dispatch(updatePlaybackState({ running: false }));
+        store.dispatch(rewindAllGameState(WORLDS.ROOT));
+        expect(store.getState().world.stages).to.deep.equal(opened.world.stages);
+        expect(changes()).to.equal(0);
+      });
+
+      it("reports an edit, whether or not the game is played afterwards", () => {
+        const { store, changes } = storeFor(opened);
+        store.dispatch(changeActors(actorSelection, { position: { x: 0, y: 0 } }));
+        expect(changes()).to.equal(1);
+        store.dispatch(advanceGameState(WORLDS.ROOT));
+        store.dispatch(rewindAllGameState(WORLDS.ROOT));
+        expect(changes()).to.equal(1);
+      });
+    });
   });
 });
