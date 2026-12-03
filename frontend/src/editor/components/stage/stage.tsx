@@ -1508,6 +1508,7 @@ export const Stage = ({
         character={character}
         actor={actor}
         stageSize={{ width: stageWidth, height: stageHeight }}
+        showVariableLabels
         dragActorIds={
           draggable && !playback.running
             ? selected.includes(actor)
