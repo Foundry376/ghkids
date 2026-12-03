@@ -105,9 +105,7 @@ const StageContainer = ({ readonly, immersive }: { readonly?: boolean; immersive
   let controls: React.ReactNode | null = null;
 
   if (recording.characterId) {
-    controls = (
-      <StageRecordingControls characters={characters} dispatch={dispatch} recording={recording} />
-    );
+    controls = <StageRecordingControls dispatch={dispatch} />;
     const evaluatedSquares = getEvaluatedSquares(
       recording.ruleId,
       world.evaluatedRuleDetails,
