@@ -80,7 +80,8 @@ export default class StoreProvider extends React.Component<
     const state = this.state.editorStore.getState();
     // Save the game as it was laid out before it was played, not wherever
     // playing it left things. Editing clears the history, so this is the
-    // layout as of the last edit. The editor itself stays where it is.
+    // layout as of the last edit. The editor itself stays where it is. The
+    // rewound world has no start snapshot, so that isn't saved either.
     const world = rewindWorldToStart(state.world, state.characters);
     const savedState = u(
       {

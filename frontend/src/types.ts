@@ -423,6 +423,13 @@ export type WorldMinimal = {
 
 export type World = WorldMinimal & {
   history: HistoryItem[];
+  /**
+   * The world as it was when the game started running (just before the tick
+   * that made the first history entry), so going back to the start still
+   * works once `history` has dropped its oldest ticks. Edits drop it along
+   * with the history. Never saved.
+   */
+  startSnapshot?: HistorySnapshot;
   metadata: {
     name: string;
     id: number;
