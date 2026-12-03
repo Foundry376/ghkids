@@ -1,4 +1,4 @@
-import { MutableRefObject, useEffect, useRef } from "react";
+import { MutableRefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 import { EditorState, RuleExtent, Stage as StageType, WorldMinimal } from "../../../types";
 import { getStageHeight, getStageWidth } from "../../utils/builtin-stage-variables";
@@ -138,21 +138,24 @@ export function useCameraFollow({
   // A rule picture centers itself with an offset (see centerOnExtent in
   // stage.tsx) that assumes the view isn't scrolled, and it reuses the stage
   // that was showing the game. Start it unscrolled, then put the author's view
-  // back after.
+  // back after. The view is saved in a layout effect because the stage's own
+  // effects run first otherwise, and re-zooming it for the rule picture
+  // already scrolls the view.
   const scrollBeforeRecording = useRef<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const wrap = scrollEl.current;
+    if (!wrap || !recordingCentered) return;
+    stopCameraGlide();
+    scrollBeforeRecording.current = { left: wrap.scrollLeft, top: wrap.scrollTop };
+    wrap.scrollLeft = 0;
+    wrap.scrollTop = 0;
+  }, [scrollEl, recordingCentered]);
+
   useEffect(() => {
     const wrap = scrollEl.current;
     const stageNode = stageEl.current;
-    if (!wrap || !stageNode) return;
-    if (recordingCentered) {
-      stopCameraGlide();
-      scrollBeforeRecording.current = { left: wrap.scrollLeft, top: wrap.scrollTop };
-      wrap.scrollLeft = 0;
-      wrap.scrollTop = 0;
-      return;
-    }
     const saved = scrollBeforeRecording.current;
-    if (!saved) return;
+    if (!wrap || !stageNode || recordingCentered || !saved) return;
     scrollBeforeRecording.current = null;
     // The stage slides back from the rule's spot, and until it gets there the
     // view can't scroll all the way. Scroll again once it has.
