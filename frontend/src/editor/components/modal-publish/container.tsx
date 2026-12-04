@@ -5,7 +5,7 @@ import { useDispatch } from "react-redux";
 import { useEditorSelector } from "../../../hooks/redux";
 import { updateWorldMetadata } from "../../actions/world-actions";
 import { dismissModal } from "../../actions/ui-actions";
-import { MODALS, WORLDS } from "../../constants/constants";
+import { DESCRIPTION_MAX_LENGTH, MODALS, WORLDS } from "../../constants/constants";
 import { EditorContext } from "../../../components/editor-context";
 import { publishWorld } from "../../../actions/main-actions";
 
@@ -133,7 +133,7 @@ export const PublishContainer = () => {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe your game..."
-            maxLength={300}
+            maxLength={DESCRIPTION_MAX_LENGTH}
             rows={3}
             style={{
               width: "100%",
@@ -145,7 +145,7 @@ export const PublishContainer = () => {
             }}
           />
           <div style={{ fontSize: 12, color: "#999", textAlign: "right" }}>
-            {description.length}/300
+            {description.length} / {DESCRIPTION_MAX_LENGTH}
           </div>
         </div>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
