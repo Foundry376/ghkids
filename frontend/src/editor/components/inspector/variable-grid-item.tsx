@@ -433,8 +433,10 @@ export const VariableGridItem = ({
             // Enter finishes the edit. Left focused, the box would commit on
             // the next blur - and the transport buttons act on press, before
             // the blur, so a Step would run first and the commit would then
-            // make the stepped layout the new start.
-            if (e.key === "Enter") e.currentTarget.blur();
+            // make the stepped layout the new start. (Not the Enter that picks
+            // an IME candidate, which Safari reports as keyCode 229.)
+            const composing = e.nativeEvent.isComposing || e.keyCode === 229;
+            if (e.key === "Enter" && !composing) e.currentTarget.blur();
           }}
         />
       );
