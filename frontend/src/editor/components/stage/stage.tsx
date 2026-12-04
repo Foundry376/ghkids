@@ -939,6 +939,22 @@ export const Stage = ({
             });
           } else if (topActor) {
             dispatch(select(topActor.characterId, selFor([topActor.id])));
+            // While the game is stopped, a plain click on an actor also
+            // waits for the next tick the way a pressed key does, so a kid
+            // can click an actor and then Step Forward to test its click
+            // rule. It replaces any earlier stopped click, so selecting
+            // several actors in turn only queues the last one. The tick
+            // clears it, and so does pressing Play (input from while the game
+            // was stopped is dropped then). Clicks in the recording pictures
+            // are for editing the rule, not game input.
+            if (!recordingExtent) {
+              dispatch(
+                recordInputForGameState(world.id, {
+                  clicks: { [actor.id]: true },
+                  replaceClicks: true,
+                }),
+              );
+            }
           }
         }
         handled = true;

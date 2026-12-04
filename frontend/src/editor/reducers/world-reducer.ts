@@ -155,12 +155,15 @@ export default function worldReducer(
       // New keys and clicks are added to the ones still waiting for the next
       // tick, never swapped for them: a key tapped and let go just before
       // another is pressed still gets its tick. Only tick() takes input away.
+      // The exception is a click made while the game is stopped, which
+      // replaces any earlier one: clicking around to select actors shouldn't
+      // pile up clicks for the next Step.
       const inputUpdates: { keys?: unknown; clicks?: unknown } = {};
       if (action.keys !== undefined) {
         inputUpdates.keys = action.keys;
       }
       if (action.clicks !== undefined) {
-        inputUpdates.clicks = action.clicks;
+        inputUpdates.clicks = action.replaceClicks ? u.constant(action.clicks) : action.clicks;
       }
       return u({ input: inputUpdates }, state);
     }
