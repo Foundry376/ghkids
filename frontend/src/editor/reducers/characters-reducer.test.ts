@@ -14,12 +14,17 @@ import {
 import {
   adjustForAppearanceAnchorChange,
   createCharacterFlowContainer,
+  upsertCharacter,
 } from "../actions/characters-actions";
 import { deleteCharacter } from "../actions/characters-actions";
 import { deleteCharacterVariable } from "../actions/characters-actions";
+import { finishRecording } from "../actions/recording-actions";
 import { deleteGlobal } from "../actions/world-actions";
+import * as Types from "../constants/action-types";
+import * as fixtures from "../utils/__tests__/test-fixtures";
 import charactersReducer from "./characters-reducer";
 import initialState from "./initial-state";
+import recordingReducer from "./recording-reducer";
 
 /**
  * The third arg of `charactersReducer` only reads `recording`, which
@@ -350,6 +355,63 @@ describe("characters-reducer scrub", () => {
   });
 });
 
+describe("characters-reducer UPSERT_CHARACTER", () => {
+  const twoByTwo = {
+    anchor: { x: 0, y: 0 },
+    width: 2,
+    height: 2,
+    filled: { "0,0": true, "1,0": true, "0,1": true, "1,1": true },
+    variableOverlay: { showVariables: true, visibleVariables: { score: true } },
+  };
+  const state: Characters = {
+    sign: makeCharacter({
+      id: "sign",
+      spritesheet: {
+        appearances: { default: ["data:old"], other: ["data:other"] },
+        appearanceNames: { default: "Default", other: "Other" },
+        appearanceInfo: { default: twoByTwo, other: twoByTwo },
+      },
+    }),
+  };
+
+  it("replaces a saved appearance's info, so an erased square stops being filled", () => {
+    const next = reduce(
+      state,
+      upsertCharacter("sign", {
+        spritesheet: {
+          appearances: { default: ["data:new"] },
+          appearanceInfo: {
+            default: {
+              anchor: { x: 1, y: 0 },
+              width: 2,
+              height: 2,
+              filled: { "1,0": true, "0,1": true, "1,1": true },
+              variableOverlay: { showVariables: false, visibleVariables: {} },
+            },
+          },
+        },
+      }),
+    );
+    expect(next.sign.spritesheet.appearanceInfo!.default).to.deep.equal({
+      anchor: { x: 1, y: 0 },
+      width: 2,
+      height: 2,
+      filled: { "1,0": true, "0,1": true, "1,1": true },
+      variableOverlay: { showVariables: false, visibleVariables: {} },
+    });
+    expect(next.sign.spritesheet.appearances.default).to.deep.equal(["data:new"]);
+  });
+
+  it("leaves other appearances and other fields alone", () => {
+    const next = reduce(state, upsertCharacter("sign", { name: "Big Sign" }));
+    expect(next.sign.name).to.equal("Big Sign");
+    expect(next.sign.spritesheet.appearanceInfo).to.deep.equal({
+      default: twoByTwo,
+      other: twoByTwo,
+    });
+  });
+});
+
 describe("characters-reducer ADJUST_FOR_APPEARANCE_ANCHOR_CHANGE", () => {
   function actorAt(
     id: string,
@@ -501,5 +563,31 @@ describe("characters-reducer CREATE_CHARACTER_FLOW_CONTAINER", () => {
     const next = reduce(state, createCharacterFlowContainer("hero", { id: "box" }));
     const idle = next.hero.rules[0] as { rules: RuleTreeItem[] };
     expect(idle.rules.map((r) => r.id)).to.deep.equal(["box", "existing"]);
+  });
+});
+
+describe("characters-reducer FINISH_RECORDING", () => {
+  it("adds the recorded rule at the top of the idle rules, named Untitled Rule", () => {
+    const hero = fixtures.makeActor({ id: "hero", characterId: "hero", position: { x: 2, y: 2 } });
+    const world = fixtures.makeWorld({
+      stage: fixtures.makeStage({ id: "stage-1", actors: { hero } }),
+    });
+    const existing = makeRule({ id: "existing", mainActorId: "a", actors: {} });
+    const characters: Characters = {
+      hero: makeCharacter({
+        id: "hero",
+        rules: [{ id: "idle", type: "group-event", event: "idle", rules: [existing] }],
+      }),
+    };
+    const editorState = { ...initialState, world, characters } as unknown as EditorState;
+    const recording = recordingReducer(
+      initialState.recording,
+      { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "hero", actor: hero },
+      editorState,
+    );
+
+    const next = charactersReducer(characters, finishRecording(), { ...editorState, recording });
+    const idle = next.hero.rules[0] as { rules: Rule[] };
+    expect(idle.rules.map((r) => r.name)).to.deep.equal(["Untitled Rule", "Rule existing"]);
   });
 });

@@ -67,14 +67,22 @@ const PaintContainer: React.FC = () => {
   const [, forceUpdate] = useReducer((x) => x + 1, 0);
   useEffect(() => model.subscribe(forceUpdate), [model]);
 
-  // Load character data when it changes
+  // Load the saved picture when a different appearance is opened or its saved
+  // picture changes. Other changes to the character (like renaming the
+  // appearance in the title field) must not reload it over unsaved drawing.
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  const hasCharacter = !!character;
+  const savedFrame = appearanceId
+    ? character?.spritesheet.appearances[appearanceId]?.[0]
+    : undefined;
   useEffect(() => {
-    if (character && appearanceId) {
-      model.loadFromCharacter(character, appearanceId);
+    if (characterRef.current && appearanceId) {
+      model.loadFromCharacter(characterRef.current, appearanceId);
     } else {
       model.reset();
     }
-  }, [character, appearanceId, model]);
+  }, [hasCharacter, characterId, appearanceId, savedFrame, model]);
 
   // Clipboard event handlers - only active while the paint modal is open
   useEffect(() => {
@@ -158,7 +166,9 @@ const PaintContainer: React.FC = () => {
     reduxDispatch(paintCharacterAppearance(null));
 
     // If the anchor square moved, shift every rule and placed actor that uses
-    // this appearance so the artwork stays in exactly the same squares.
+    // this appearance so the artwork stays in exactly the same squares. Both
+    // anchors are in the coordinates of the image that was opened, so trimming
+    // empty squares off the saved image doesn't count as a move.
     const prevAnchor = character.spritesheet.appearanceInfo?.[appearanceId]?.anchor || {
       x: 0,
       y: 0,
@@ -171,7 +181,7 @@ const PaintContainer: React.FC = () => {
           characterId,
           appearanceId,
           prevAnchor,
-          saveData.anchorSquare,
+          saveData.anchorInOpenedImage,
         ),
       );
       reduxDispatch(

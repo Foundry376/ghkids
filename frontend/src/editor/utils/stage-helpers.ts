@@ -150,11 +150,23 @@ export function actorFillsPoint(actor: Actor, characters: Characters, point: Pos
   return actorFilledPoints(actor, characters).some((p) => p.x === point.x && p.y === point.y);
 }
 
-export function sortActorsByZOrder(actors: Actor[], characterZOrder: string[]): Actor[] {
+/**
+ * Sorts actors bottom-most first, by their character's place in
+ * `characterZOrder`. Actors in `raisedActorIds` (the selection) come after the
+ * other actors of their own character, so they draw over their neighbors
+ * without covering characters that are drawn above theirs.
+ */
+export function sortActorsByZOrder(
+  actors: Actor[],
+  characterZOrder: string[],
+  raisedActorIds?: string[],
+): Actor[] {
+  const raisedIds = new Set(raisedActorIds);
+  const raised = (a: Actor) => (raisedIds.has(a.id) ? 1 : 0);
   return [...actors].sort((a, b) => {
     const zA = characterZOrder.indexOf(a.characterId);
     const zB = characterZOrder.indexOf(b.characterId);
-    return (zA === -1 ? -1 : zA) - (zB === -1 ? -1 : zB);
+    return (zA === -1 ? -1 : zA) - (zB === -1 ? -1 : zB) || raised(a) - raised(b);
   });
 }
 
@@ -232,6 +244,11 @@ export function actorFilledPoints(actor: Actor, characters: Characters) {
         results.push({ x: x + sx - ix, y: y + iy - sy });
       }
     }
+  }
+  if (results.length === 0) {
+    // Blank appearances saved before they kept a filled square still sit on
+    // the actor's own square, so rules and clicks can find the actor.
+    return [{ x, y }];
   }
   return results;
 }
@@ -373,6 +390,17 @@ export type RuleValueContext = {
   stageVariables?: Record<string, StageVariable>;
 };
 
+/**
+ * Resolves a rule's value to what it means in the world right now.
+ * `stageActorForId` maps the rule's actor IDs to the stage actors they matched.
+ *
+ * Actor references always come back as stage actor IDs, the IDs stored in the
+ * world (in Clicked Actor, Camera Follow, or a variable an action put one in),
+ * so anything compared with them or stored from them is the same kind of ID. A
+ * constant naming one of the rule's actors ("<this actor>") becomes the stage
+ * actor it matched: rule actor IDs are copied from the actors the rule was
+ * recorded on, so the constant only means that exact copy by coincidence.
+ */
 export function resolveRuleValue(
   val: RuleValue,
   comparator: VariableComparator, // some values behave differently depending on the comparator
@@ -384,7 +412,9 @@ export function resolveRuleValue(
     return "";
   }
   if ("constant" in val) {
-    return val.constant;
+    return Object.prototype.hasOwnProperty.call(stageActorForId, val.constant)
+      ? stageActorForId[val.constant].id
+      : val.constant;
   }
   if ("actorId" in val) {
     const actor = stageActorForId[val.actorId];
@@ -400,14 +430,7 @@ export function resolveRuleValue(
     return getVariableValue(actor, character, val.variableId, comparator);
   }
   if ("globalId" in val) {
-    const value = ctx.globals[val.globalId]?.value;
-
-    // If the rule says "global X must be actor Y", "Y" is an ID within the rule.
-    // We need to map it to that actor on the stage for it to ever evaluate to true.
-    if (value && value.startsWith("actor:")) {
-      return Object.keys(stageActorForId).find((id) => stageActorForId[id].id === value) ?? value;
-    }
-    return value;
+    return ctx.globals[val.globalId]?.value;
   }
   if ("stageVariableId" in val) {
     // Every defined stage variable is required to have a value on every stage,

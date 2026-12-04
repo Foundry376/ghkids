@@ -29,7 +29,7 @@ import {
 import { Character } from "../../types";
 import { useDraggableContainer } from "../../hooks/useDraggableContainer";
 import { useEditorSelector } from "../../hooks/redux";
-import { defaultAppearanceId } from "../utils/character-helpers";
+import { cloneCharacter, defaultAppearanceId } from "../utils/character-helpers";
 import { getSelectedActors } from "../utils/selectors";
 import { spriteDragOffsetForTileGrab } from "../utils/stage-helpers";
 import { makeId } from "../utils/utils";
@@ -198,6 +198,8 @@ export const Library: React.FC = () => {
   );
 
   const onClickCharactersBackground = (event: React.MouseEvent<unknown>) => {
+    // Clicks on a character bubble up to here; only the empty background makes a copy.
+    if (event.target !== event.currentTarget) return;
     if (
       ui.selectedToolId === TOOLS.STAMP &&
       ui.stampToolItem &&
@@ -205,7 +207,12 @@ export const Library: React.FC = () => {
     ) {
       const existing = characters[ui.stampToolItem.characterId];
       const newCharacterId = makeId("character");
-      dispatch(upsertCharacter(newCharacterId, { ...existing, name: `${existing.name} Copy` }));
+      dispatch(
+        upsertCharacter(
+          newCharacterId,
+          cloneCharacter(existing, newCharacterId, { name: `${existing.name} Copy` }),
+        ),
+      );
       if (!event.shiftKey) {
         dispatch(selectToolId(TOOLS.POINTER));
       }
@@ -213,6 +220,8 @@ export const Library: React.FC = () => {
   };
 
   const onClickAppearancesBackground = (event: React.MouseEvent<unknown>) => {
+    // Clicks on an appearance bubble up to here; only the empty background makes a copy.
+    if (event.target !== event.currentTarget) return;
     if (
       ui.selectedToolId === TOOLS.STAMP &&
       ui.stampToolItem &&

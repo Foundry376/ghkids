@@ -1,7 +1,8 @@
 import { MathOperation, Position, RuleExtent } from "../../types";
 
 function isNumeric(value: number | string): boolean {
-  return !isNaN(Number(value));
+  // Number("") is 0, but an empty box isn't a number to count up from.
+  return !(typeof value === "string" && value.trim() === "") && !isNaN(Number(value));
 }
 
 export function defaultOperationForValueChange(

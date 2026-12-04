@@ -9,6 +9,7 @@ import {
   RuleExtent,
   RuleTreeFlowItem,
   RuleTreeItem,
+  RuleValue,
 } from "../../types";
 import {
   actorFilledPoints,
@@ -29,6 +30,7 @@ import {
   resolveRuleValue,
   ruleValueTargetExists,
   sortActorIdsByTickOrder,
+  sortActorsByZOrder,
   spriteDragOffsetForTileGrab,
   stagePositionsBetween,
   stageSquareForPixelOffset,
@@ -727,9 +729,9 @@ describe("stage-helpers", () => {
 
     describe("constant values", () => {
       it("should return constant string value", () => {
-        expect(resolveRuleValue({ constant: "hello" }, "=", actors, { globals, characters })).to.equal(
-          "hello",
-        );
+        expect(
+          resolveRuleValue({ constant: "hello" }, "=", actors, { globals, characters }),
+        ).to.equal("hello");
       });
 
       it("should return constant numeric value as string", () => {
@@ -739,21 +741,52 @@ describe("stage-helpers", () => {
       });
 
       it("should return empty constant", () => {
-        expect(resolveRuleValue({ constant: "" }, "=", actors, { globals, characters })).to.equal("");
+        expect(resolveRuleValue({ constant: "" }, "=", actors, { globals, characters })).to.equal(
+          "",
+        );
       });
     });
 
     describe("global values", () => {
       it("should resolve global value", () => {
-        expect(resolveRuleValue({ globalId: "score" }, "=", actors, { globals, characters })).to.equal(
-          "100",
-        );
+        expect(
+          resolveRuleValue({ globalId: "score" }, "=", actors, { globals, characters }),
+        ).to.equal("100");
       });
 
       it("should resolve stage global", () => {
         expect(
           resolveRuleValue({ globalId: "selectedStageId" }, "=", actors, { globals, characters }),
         ).to.equal("stage1");
+      });
+
+      describe("actor references", () => {
+        // A rule recorded on "actor:a" keeps that stage id as its rule actor id.
+        // Here the rule actor was matched to a different copy, "actor:b".
+        const matched: { [id: string]: Actor } = {
+          "actor:a": { ...actors.actor1, id: "actor:b" },
+        };
+        const clicked = (id: string) => ({
+          globals: { ...globals, click: { ...globals.click, value: id } },
+          characters,
+        });
+        const resolve = (val: RuleValue, clickedId = "") =>
+          resolveRuleValue(val, "=", matched, clicked(clickedId));
+
+        it("returns an actor global's stage id as stored, even when it equals a rule actor id", () => {
+          expect(resolve({ globalId: "click" }, "actor:a")).to.equal("actor:a");
+          expect(resolve({ globalId: "click" }, "actor:b")).to.equal("actor:b");
+          expect(resolve({ globalId: "click" }, "actor:c")).to.equal("actor:c");
+        });
+
+        it("maps a constant naming a rule actor to the stage actor it matched", () => {
+          expect(resolve({ constant: "actor:a" })).to.equal("actor:b");
+        });
+
+        it("leaves other constants alone", () => {
+          expect(resolve({ constant: "actor:c" })).to.equal("actor:c");
+          expect(resolve({ constant: "constructor" })).to.equal("constructor");
+        });
       });
 
       it("should return undefined for missing global", () => {
@@ -1028,6 +1061,20 @@ describe("stage-helpers", () => {
         const actor = makeActor(0, 0, "flip-x");
         const points = actorFilledPoints(actor, characters);
         expect(points).to.have.length(2);
+      });
+    });
+
+    describe("blank appearance saved with no filled squares", () => {
+      const characters = makeCharacter({
+        width: -99,
+        height: -99,
+        anchor: { x: 0, y: 0 },
+        filled: {},
+      });
+
+      it("should still fill the square at the actor position", () => {
+        const actor = makeActor(6, 11);
+        expect(actorFilledPoints(actor, characters)).to.deep.equal([{ x: 6, y: 11 }]);
       });
     });
 
@@ -1503,6 +1550,36 @@ describe("stage-helpers", () => {
     });
   });
 
+  describe("sortActorsByZOrder", () => {
+    const actor = (id: string, characterId: string): Actor =>
+      ({
+        id,
+        characterId,
+        position: { x: 0, y: 0 },
+        appearance: "default",
+        variableValues: {},
+      }) as Actor;
+    const ids = (actors: Actor[]) => actors.map((a) => a.id);
+
+    it("draws characters bottom-most first", () => {
+      const actors = [actor("plant", "Plant"), actor("soil", "Soil")];
+      expect(ids(sortActorsByZOrder(actors, ["Soil", "Plant"]))).to.deep.equal(["soil", "plant"]);
+    });
+
+    it("keeps a selected actor under the characters drawn above its own", () => {
+      const actors = [actor("plant", "Plant"), actor("soil", "Soil")];
+      expect(ids(sortActorsByZOrder(actors, ["Soil", "Plant"], ["soil"]))).to.deep.equal([
+        "soil",
+        "plant",
+      ]);
+    });
+
+    it("draws a selected actor above the other actors of its character", () => {
+      const actors = [actor("s1", "Soil"), actor("s2", "Soil"), actor("s3", "Soil")];
+      expect(ids(sortActorsByZOrder(actors, ["Soil"], ["s1"]))).to.deep.equal(["s2", "s3", "s1"]);
+    });
+  });
+
   describe("ruleValueTargetExists", () => {
     const world = {
       globals: { score: { id: "score", name: "Score", value: "0" } } as unknown as Globals,
@@ -1521,9 +1598,9 @@ describe("stage-helpers", () => {
     it("rejects ones that aren't, like a character variable passed off as a world one", () => {
       expect(ruleValueTargetExists({ globalId: "var:hp" }, world, actors)).to.equal(false);
       expect(ruleValueTargetExists({ stageVariableId: "gone" }, world, actors)).to.equal(false);
-      expect(ruleValueTargetExists({ actorId: "removed", variableId: "hp" }, world, actors)).to.equal(
-        false,
-      );
+      expect(
+        ruleValueTargetExists({ actorId: "removed", variableId: "hp" }, world, actors),
+      ).to.equal(false);
     });
   });
 });

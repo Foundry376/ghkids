@@ -1,5 +1,5 @@
-import { Character, Characters, Position, WorldMinimal } from "../../types";
-import { getVariableValue } from "./stage-helpers";
+import { Actor, Character, Characters, Position, WorldMinimal } from "../../types";
+import { actorFillsPoint, getVariableValue } from "./stage-helpers";
 
 export const DOOR_VARIABLE_IDS = {
   destinationX: "door-dest-x",
@@ -24,6 +24,22 @@ export function computeDoorDefaultDestination(
     return { x: position.x + 1, y: position.y };
   }
   return { x: Math.max(0, position.x - 1), y: position.y };
+}
+
+/**
+ * Is any actor standing on a door's arrival square? The orange arrival box is
+ * drawn on top of the actors, so when the square is occupied it must let
+ * presses through — otherwise grabbing the actor there would move the door's
+ * destination (often a door on another level) instead of the actor. The box
+ * then shows a small corner handle so it can still be dragged (floor tiles
+ * often fill every square).
+ */
+export function doorDestinationIsCovered(
+  actors: { [actorId: string]: Actor },
+  characters: Characters,
+  destination: Position,
+): boolean {
+  return Object.values(actors).some((a) => actorFillsPoint(a, characters, destination));
 }
 
 /**

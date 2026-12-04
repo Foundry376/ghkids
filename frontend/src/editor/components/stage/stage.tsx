@@ -1,4 +1,4 @@
-import React, { CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import React, { CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDispatch } from "react-redux";
 
@@ -9,6 +9,7 @@ import RecordingMaskSprite from "../sprites/recording-mask-sprite";
 import { RecordingSquareStatus } from "../sprites/recording-square-status";
 import { DEFAULT_APPEARANCE_INFO, SPRITE_TRANSFORM_CSS } from "../sprites/sprite";
 import ActorSelectionPopover from "./actor-selection-popover";
+import { useCameraFollow } from "./useCameraFollow";
 
 import { createCharacter } from "../../actions/characters-actions";
 import {
@@ -35,6 +36,7 @@ import { STAGE_CELL_SIZE, TOOLS } from "../../constants/constants";
 import {
   computeDoorDefaultDestination,
   DOOR_VARIABLE_IDS,
+  doorDestinationIsCovered,
   IncomingDoorDestination,
 } from "../../utils/door-constants";
 import {
@@ -500,26 +502,6 @@ export const Stage = ({
     };
   };
 
-  const centerOnActor = useCallback(
-    (actorId: string): Offset | null => {
-      if (!actorId) return null;
-
-      const actor = stage.actors[actorId];
-      if (!actor) return null;
-
-      // 1-indexed Y-up: cell at world (x, y) has its center at
-      // (x - 0.5, stageHeight - y + 0.5) cells from the stage div's top-left.
-      const xCenterScreen = actor.position.x - 0.5;
-      const yCenterScreen = stageHeight - actor.position.y + 0.5;
-
-      return {
-        left: `calc(-${xCenterScreen * STAGE_CELL_SIZE}px + 50%)`,
-        top: `calc(-${yCenterScreen * STAGE_CELL_SIZE}px + 50%)`,
-      };
-    },
-    [stage.actors, stageHeight],
-  );
-
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (playback.running && el.current) {
@@ -536,39 +518,16 @@ export const Stage = ({
     }
   });
 
-  // Camera follow effect - center on followed actor after each tick during playback
-  useEffect(() => {
-    if (!playback.running) return;
-    if (recordingExtent && recordingCentered) return; // Don't override recording centering
-
-    const cameraFollowId = world.globals?.cameraFollow?.value;
-    if (!cameraFollowId) return;
-
-    // Check if stage is overflowing (needs scrolling)
-    const scrollWrapper = scrollEl.current;
-    if (!scrollWrapper) return;
-
-    const stagePxWidth = stageWidth * STAGE_CELL_SIZE * scale;
-    const stagePxHeight = stageHeight * STAGE_CELL_SIZE * scale;
-    const isOverflowing =
-      stagePxWidth > scrollWrapper.clientWidth || stagePxHeight > scrollWrapper.clientHeight;
-
-    if (!isOverflowing) return;
-
-    const newOffset = centerOnActor(cameraFollowId);
-    if (newOffset) {
-      setOffset(newOffset);
-    }
-  }, [
-    playback.running,
-    centerOnActor,
-    stageWidth,
-    stageHeight,
-    world.globals?.cameraFollow?.value,
-    scale,
+  useCameraFollow({
+    scrollEl,
+    stageEl: el,
+    stage,
+    world,
+    playback,
     recordingExtent,
     recordingCentered,
-  ]);
+    animatingTick,
+  });
 
   const onBlur = () => {
     if (playback.running) {
@@ -1289,6 +1248,28 @@ export const Stage = ({
     });
   };
 
+  // Grab handle for an arrival box whose square is occupied. The box itself
+  // lets presses through to the actor, but this child takes them (and they
+  // bubble to the box's onMouseDown), so the destination can still be moved.
+  const renderDoorDestinationHandle = () => (
+    <div
+      className="door-destination-handle"
+      title="Drag to move where the door sends things"
+      style={{
+        position: "absolute",
+        top: -2,
+        right: -2,
+        width: 12,
+        height: 12,
+        borderRadius: 2,
+        border: "1px solid white",
+        backgroundColor: "#ff9500",
+        cursor: "grab",
+        pointerEvents: "auto",
+      }}
+    />
+  );
+
   const renderDoorDestinations = () => {
     if (playback.running) return null;
 
@@ -1314,6 +1295,7 @@ export const Stage = ({
 
       const active = doorDestDrag?.actorId === actor.id;
       const pos = active ? doorDestDrag!.position : { x: destX, y: destY };
+      const covered = doorDestinationIsCovered(stage.actors, characters, { x: destX, y: destY });
 
       nodes.push(
         <div
@@ -1331,10 +1313,15 @@ export const Stage = ({
             boxShadow: "0 0 0 1px rgba(255,149,0,0.4) inset",
             backgroundColor: active ? "rgba(255,149,0,0.15)" : "transparent",
             cursor: "grab",
-            pointerEvents: "auto",
+            // An actor standing on the square wins a press inside the box;
+            // the box is then dragged by its corner handle. While dragging,
+            // the box takes the mouseup so the actor under it isn't clicked.
+            pointerEvents: covered && !active ? "none" : "auto",
             zIndex: 999,
           }}
-        />,
+        >
+          {covered && renderDoorDestinationHandle()}
+        </div>,
       );
     }
 
@@ -1344,6 +1331,10 @@ export const Stage = ({
     for (const incoming of doorsPointingHere ?? []) {
       const active = doorDestDrag?.actorId === incoming.sourceActorId;
       const pos = active ? doorDestDrag!.position : { x: incoming.destX, y: incoming.destY };
+      const covered = doorDestinationIsCovered(stage.actors, characters, {
+        x: incoming.destX,
+        y: incoming.destY,
+      });
       nodes.push(
         <div
           key={`door-dest-incoming-${incoming.sourceStageId}-${incoming.sourceActorId}`}
@@ -1368,10 +1359,15 @@ export const Stage = ({
             boxShadow: "0 0 0 1px rgba(255,149,0,0.4) inset",
             backgroundColor: active ? "rgba(255,149,0,0.15)" : "transparent",
             cursor: "grab",
-            pointerEvents: "auto",
+            // An actor standing on the square wins a press inside the box;
+            // the box is then dragged by its corner handle. While dragging,
+            // the box takes the mouseup so the actor under it isn't clicked.
+            pointerEvents: covered && !active ? "none" : "auto",
             zIndex: 998,
           }}
-        />,
+        >
+          {covered && renderDoorDestinationHandle()}
+        </div>,
       );
     }
 
@@ -1564,7 +1560,11 @@ export const Stage = ({
           }}
         />
 
-        {sortActorsByZOrder(Object.values(stage.actors), characterZOrder).map(renderActor)}
+        {sortActorsByZOrder(
+          Object.values(stage.actors),
+          characterZOrder,
+          selected.map((a) => a.id),
+        ).map(renderActor)}
 
         {renderDoorDestinations()}
 
