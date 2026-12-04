@@ -226,4 +226,20 @@ describe("removeEdgeBackground", () => {
     expect(alphaAt(img, 0, 0)).to.equal(0);
     expect(alphaAt(img, 20, 20)).to.equal(255);
   });
+
+  it("still clears the narrow gaps around a few separate objects, like four coins", () => {
+    const centers = [
+      [10.5, 10.5],
+      [29.5, 10.5],
+      [10.5, 29.5],
+      [29.5, 29.5],
+    ];
+    const img = image((x, y) =>
+      centers.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 9) ? [230, 180, 40] : PAPER(x, y),
+    );
+    removeEdgeBackground(img);
+    expect(alphaAt(img, 0, 0)).to.equal(0);
+    expect(alphaAt(img, 20, 20)).to.equal(0);
+    expect(alphaAt(img, 10, 10)).to.equal(255);
+  });
 });

@@ -14,8 +14,9 @@ type RGBAImage = Pick<ImageData, "data" | "width" | "height">;
  * erased wall can't be brought back. The edge color is part of the picture when:
  * - clearing it would erase nearly the whole image (a solid tile),
  * - the cleared area would be mostly thin threads rather than open space, and
- *   what's left is in many pieces (one shade of a grass, dirt or water
- *   texture; a sprite with a thin margin around it is one piece),
+ *   what's left is in many small pieces (one shade of a grass, dirt or water
+ *   texture; a sprite with a thin margin around it is one piece, and a few
+ *   coins or stars packed close together are a few big ones),
  * - the color also fills much of the inside, cut off from the edges, and the
  *   cleared area isn't wide open either (the bricks of a brick wall, the
  *   stones of a stone wall; a ladder's or a ring's holes sit in a wide-open
@@ -31,7 +32,8 @@ export function removeEdgeBackground(
     tolerance = 24,
     maxClearedFraction = 0.9,
     minOpenFraction = 0.7,
-    minKeptPieces = 4,
+    minSmallPieces = 4,
+    smallPieceFraction = 0.03,
     maxInsideFraction = 0.15,
     wideOpenFraction = 0.8,
     maxBlendedFraction = 0.6,
@@ -130,17 +132,19 @@ export function removeEdgeBackground(
     }
   }
 
-  // How many pieces the kept pixels fall into. A texture's other shades are
-  // scattered in many pieces; a sprite with a thin margin of background around
-  // it is one piece, so a mostly thin background doesn't count against it.
-  let keptPieces = 0;
+  // How many small pieces the kept pixels fall into. A texture's other shades
+  // are scattered in many small pieces. A sprite with a thin margin of
+  // background around it is one piece, and a few coins or stars are a few big
+  // ones, so a mostly thin background doesn't count against those.
+  let smallPieces = 0;
   const seen = new Uint8Array(total);
-  for (let i = 0; i < total && keptPieces < minKeptPieces; i++) {
+  for (let i = 0; i < total; i++) {
     if (cleared[i] || seen[i]) continue;
-    keptPieces++;
+    let size = 0;
     const stack = [i];
     seen[i] = 1;
     while (stack.length) {
+      size++;
       for (const n of neighbors(stack.pop()!)) {
         if (!cleared[n] && !seen[n]) {
           seen[n] = 1;
@@ -148,6 +152,7 @@ export function removeEdgeBackground(
         }
       }
     }
+    if (size < smallPieceFraction * total) smallPieces++;
   }
 
   // Background-colored pixels the flood didn't reach, and the kept pixels the
@@ -165,7 +170,7 @@ export function removeEdgeBackground(
   }
 
   if (
-    (open < minOpenFraction * clearedCount && keptPieces >= minKeptPieces) ||
+    (open < minOpenFraction * clearedCount && smallPieces >= minSmallPieces) ||
     (inside > maxInsideFraction * (inside + clearedCount) &&
       open < wideOpenFraction * clearedCount) ||
     blended > maxBlendedFraction * border
