@@ -1,5 +1,8 @@
 export const STAGE_CELL_SIZE = 40;
 
+/** The longest game description the publish and Player View boxes accept. */
+export const DESCRIPTION_MAX_LENGTH = 300;
+
 export enum WORLDS {
   ROOT = "root",
   BEFORE = "before",
