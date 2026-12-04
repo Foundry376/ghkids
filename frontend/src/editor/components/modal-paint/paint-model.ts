@@ -558,7 +558,7 @@ export class PaintModel {
     const { imageData } = this.state;
     if (!imageData) return null;
 
-    const prompt = `Generate a pixel art sprite with a solid background based on the following description: ${description}. The sprite should extend to the edges of the image, padding around the sprite is never desirable. The sprite must be drawn from a strict side view, top-down view, or front view only — never a diagonal, three-quarters, or isometric perspective, unless the description explicitly requests one of those views.`;
+    const prompt = `Generate a pixel art sprite with a solid background based on the following description: ${description}. The sprite should extend to the edges of the image, padding around the sprite is never desirable. If the description is a tile or a surface (a floor, wall, ground, grass, water or bricks), fill the whole image with it edge to edge. The sprite must be drawn from a strict side view, top-down view, or front view only — never a diagonal, three-quarters, or isometric perspective, unless the description explicitly requests one of those views.`;
     try {
       const data = await makeRequest<{ imageUrl?: string; name?: string; error?: string }>(
         `/generate-sprite?prompt=${encodeURIComponent(prompt)}&width=${imageData.width}&height=${imageData.height}`,
@@ -593,6 +593,15 @@ export class PaintModel {
     const canvasHeight = imageData.height;
     const keyColor = { r: 254, g: 247, b: 231 };
 
+    // A drawing that fills the canvas (a wall, floor or water tile) has no
+    // background: asking for an off-white one makes the model paint over the
+    // tile, and keying it out would leave nothing.
+    let transparent = 0;
+    for (let i = 3; i < imageData.data.length; i += 4) {
+      if (imageData.data[i] === 0) transparent++;
+    }
+    const fillsCanvas = transparent < 0.02 * canvasWidth * canvasHeight;
+
     const currentImageDataURL = getDataURLFromImageData(imageData);
     if (!currentImageDataURL) return null;
 
@@ -623,7 +632,9 @@ export class PaintModel {
     const scaledImageDataURL = tempCanvas.toDataURL("image/png");
 
     try {
-      const prompt = `Keep the background solid off-white (RGB 254,247,231). ${description.trim()}`;
+      const prompt = fillsCanvas
+        ? `Keep the picture filling the whole image edge to edge, with no background. ${description.trim()}`
+        : `Keep the background solid off-white (RGB 254,247,231). ${description.trim()}`;
       const data = await makeRequest<{ imageUrl?: string; error?: string }>("/edit-sprite", {
         method: "POST",
         json: { imageData: scaledImageDataURL, prompt },
@@ -655,16 +666,18 @@ export class PaintModel {
           finalCtx.drawImage(extractCanvas, 0, 0, canvasWidth, canvasHeight);
 
           const editImageData = finalCtx.getImageData(0, 0, canvasWidth, canvasHeight);
-          const tolerance = 8;
-          for (let y = 0; y < canvasHeight; y++) {
-            for (let x = 0; x < canvasWidth; x++) {
-              const idx = (y * canvasWidth + x) * 4;
-              if (
-                Math.abs(editImageData.data[idx] - keyColor.r) <= tolerance &&
-                Math.abs(editImageData.data[idx + 1] - keyColor.g) <= tolerance &&
-                Math.abs(editImageData.data[idx + 2] - keyColor.b) <= tolerance
-              ) {
-                editImageData.data[idx + 3] = 0;
+          if (!fillsCanvas) {
+            const tolerance = 8;
+            for (let y = 0; y < canvasHeight; y++) {
+              for (let x = 0; x < canvasWidth; x++) {
+                const idx = (y * canvasWidth + x) * 4;
+                if (
+                  Math.abs(editImageData.data[idx] - keyColor.r) <= tolerance &&
+                  Math.abs(editImageData.data[idx + 1] - keyColor.g) <= tolerance &&
+                  Math.abs(editImageData.data[idx + 2] - keyColor.b) <= tolerance
+                ) {
+                  editImageData.data[idx + 3] = 0;
+                }
               }
             }
           }
