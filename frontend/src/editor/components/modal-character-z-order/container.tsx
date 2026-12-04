@@ -7,7 +7,7 @@ import { useEditorSelector } from "../../../hooks/redux";
 import { setCharacterZOrder } from "../../actions/characters-actions";
 import { dismissModal } from "../../actions/ui-actions";
 import { MODALS } from "../../constants/constants";
-import { defaultAppearanceId } from "../../utils/character-helpers";
+import { characterIdsFrontFirst, defaultAppearanceId } from "../../utils/character-helpers";
 import Sprite from "../sprites/sprite";
 
 const CharacterZOrderModal = () => {
@@ -26,14 +26,7 @@ const CharacterZOrderModal = () => {
   // Sync local state when modal opens
   useEffect(() => {
     if (open) {
-      const validOrder = characterZOrder.filter((id) => characters[id]);
-      // Add any characters not yet in the z-order
-      for (const id of Object.keys(characters)) {
-        if (!validOrder.includes(id)) {
-          validOrder.push(id);
-        }
-      }
-      setOrder([...validOrder].reverse());
+      setOrder(characterIdsFrontFirst(characters, characterZOrder));
     }
   }, [open, characters, characterZOrder]);
 
@@ -118,11 +111,13 @@ const CharacterZOrderModal = () => {
   return (
     <Modal isOpen={open} backdrop="static" toggle={() => {}} style={{ minWidth: 400, maxWidth: 400 }}>
       <div className="modal-header" style={{ display: "flex" }}>
-        <h4 style={{ flex: 1 }}>Character Draw Order</h4>
+        <h4 style={{ flex: 1 }}>Character Order</h4>
       </div>
       <ModalBody>
         <p className="z-order-hint">
-          Characters at the top of the list are drawn on top. Drag to reorder.
+          Characters higher on the list are drawn in front, and they take their turn first: on every
+          step of the game, their rules run before the rules of characters below them. Your Library
+          uses this order too. Drag to reorder.
         </p>
         <div className="z-order-list" ref={listRef} onDragOver={onDragOver}>
           {order.map((id, i) => renderRow(id, i))}
