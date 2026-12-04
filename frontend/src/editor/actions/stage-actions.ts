@@ -133,11 +133,17 @@ export type ActionUpdateStageSettings = {
   settings: DeepPartial<Stage>;
 };
 
+/**
+ * Adds keys and clicks to the input waiting for the next tick. Pass
+ * `replaceClicks` to make `clicks` the only clicks waiting, instead of adding
+ * to them.
+ */
 export function recordInputForGameState(
   worldId: string,
   input: {
     keys?: { [key: string]: true };
     clicks?: { [actorId: string]: true };
+    replaceClicks?: boolean;
   },
 ): ActionInputForGameState {
   return {
@@ -152,6 +158,7 @@ export type ActionInputForGameState = {
   worldId: string;
   keys?: { [key: string]: true };
   clicks?: { [actorId: string]: true };
+  replaceClicks?: boolean;
 };
 
 export function createActors(
