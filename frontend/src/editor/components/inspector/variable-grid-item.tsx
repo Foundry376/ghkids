@@ -236,7 +236,6 @@ export const VariableGridItem = ({
   isMixed = false,
   definition,
   onChangeDefinition,
-  onBlurValue,
   onChangeValue,
   onClick,
 }: {
@@ -252,7 +251,6 @@ export const VariableGridItem = ({
   definition: Character["variables"][0] | Global | StageVariable;
   onChangeValue: (id: string, value: string | undefined) => void;
   onChangeDefinition: (id: string, partial: Partial<Character["variables"][0]>) => void;
-  onBlurValue: (id: string, value: string | undefined) => void;
   onClick: (id: string, event: React.MouseEvent) => void;
 }) => {
   const defaultValue = "defaultValue" in definition ? definition.defaultValue : undefined;
@@ -294,7 +292,6 @@ export const VariableGridItem = ({
       : (displayValue ?? null);
 
   const [dropping, setDropping] = useState(false);
-  const [valueOnFocus, setValueOnFocus] = useState<string | null>(null);
   const { containerProps } = useDraggableContainer();
 
   const _onDragStart = (event: React.DragEvent) => {
@@ -419,22 +416,12 @@ export const VariableGridItem = ({
           placeholder={isMixed ? "—" : undefined}
           onChange={(e) => onChangeValue(definition.id, e.target.value)}
           onDoubleClick={(e) => e.currentTarget.select()}
-          onFocus={(e) => setValueOnFocus(e.target.value)}
-          onBlur={(e) => {
-            // Typing already saved each keystroke. Only commit on blur if the
-            // text changed, so clicking into a box and back out doesn't pin
-            // the value shown - while recording, that turned into a "Put"
-            // action nobody asked for.
-            if (e.target.value !== valueOnFocus) {
-              onBlurValue(definition.id, e.target.value);
-            }
-          }}
           onKeyDown={(e) => {
-            // Enter finishes the edit. Left focused, the box would commit on
-            // the next blur - and the transport buttons act on press, before
-            // the blur, so a Step would run first and the commit would then
-            // make the stepped layout the new start. (Not the Enter that picks
-            // an IME candidate, which Safari reports as keyCode 229.)
+            // Each keystroke saves the value, so Enter only has to leave the
+            // box. There's no save on blur: the transport buttons act on
+            // press, before the blur, so it landed after a Step and made the
+            // stepped layout the new start. (Not the Enter that picks an IME
+            // candidate, which Safari reports as keyCode 229.)
             const composing = e.nativeEvent.isComposing || e.keyCode === 229;
             if (e.key === "Enter" && !composing) e.currentTarget.blur();
           }}
