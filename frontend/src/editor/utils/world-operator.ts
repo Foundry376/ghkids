@@ -250,7 +250,7 @@ export default function WorldOperator(
               getVariableValue(actor, character, left.variableId, comparator),
               actor,
             ])
-          : [[resolveRuleValue(left, comparator, actors, ctx, "condition"), null]];
+          : [[resolveRuleValue(left, comparator, actors, ctx), null]];
 
       const rightValue: [string | null, Actor | null][] =
         "actorId" in right
@@ -258,7 +258,7 @@ export default function WorldOperator(
               getVariableValue(actor, character, right.variableId, comparator),
               actor,
             ])
-          : [[resolveRuleValue(right, comparator, actors, ctx, "condition"), null]];
+          : [[resolveRuleValue(right, comparator, actors, ctx), null]];
 
       let found = false;
       for (const leftOpt of leftValue) {
@@ -665,14 +665,12 @@ export default function WorldOperator(
             condition.comparator,
             stageActorsForRuleActorIds,
             ctx,
-            "condition",
           );
           const right = resolveRuleValue(
             condition.right,
             condition.comparator,
             stageActorsForRuleActorIds,
             ctx,
-            "condition",
           );
           const passed = conditionMatches(condition, left, right);
           conditions.push({
