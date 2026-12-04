@@ -39,7 +39,7 @@ function stateForEditingRule(
 ) {
   const { world, characters } = entireState;
 
-  const offset = offsetForEditingRule(rule.extent, world);
+  const offset = offsetForEditingRule(rule, world);
   const operator = WorldOperator(u({ id: WORLDS.BEFORE }, world) as World, characters);
   let beforeWorld = operator.resetForRule(rule, { offset, applyActions: false }) as WorldMinimal;
   // Rules saved before the picture followed its conditions can disagree
