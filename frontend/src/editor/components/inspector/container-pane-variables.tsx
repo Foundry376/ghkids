@@ -556,7 +556,6 @@ export const ContainerPaneVariables = ({
             onClick={_onClickVar}
             onChangeDefinition={_onChangeVarDefinition}
             onChangeValue={_onChangeVarValue}
-            onBlurValue={(id, value) => _onChangeVarValue(id, value)}
           />
         ))}
         {Object.values(character.variables).length === 0 && (
@@ -583,7 +582,6 @@ export const ContainerPaneVariables = ({
             onClick={_onClickGlobal}
             onChangeDefinition={_onChangeGlobalDefinition}
             onChangeValue={_onChangeGlobalValue}
-            onBlurValue={_onChangeGlobalValue}
           />
         ))}
       </div>
@@ -608,7 +606,6 @@ export const ContainerPaneVariables = ({
             onClick={_onClickStageVariable}
             onChangeDefinition={_onRenameStageVariable}
             onChangeValue={_onChangeStageVariableValue}
-            onBlurValue={_onChangeStageVariableValue}
           />
         ))}
         {definitions.length === 0 && (
