@@ -35,6 +35,19 @@ const EDITS_THAT_CLEAR_HISTORY: string[] = [
   Types.DELETE_STAGE_ID,
 ];
 
+/**
+ * Saving a drawing in the paint editor always reports the appearance's anchor,
+ * but only a moved anchor shifts anything on the stage. An unmoved one isn't an
+ * edit to the game, so it keeps the history and the start snapshot.
+ */
+function isUnmovedAnchor(action: Actions) {
+  if (action.type !== Types.ADJUST_FOR_APPEARANCE_ANCHOR_CHANGE) {
+    return false;
+  }
+  const { prevAnchor, nextAnchor } = action;
+  return prevAnchor.x === nextAnchor.x && prevAnchor.y === nextAnchor.y;
+}
+
 export default function worldReducer(
   state: WorldMinimal,
   action: Actions,
@@ -44,7 +57,7 @@ export default function worldReducer(
     return state;
   }
 
-  if (EDITS_THAT_CLEAR_HISTORY.includes(action.type)) {
+  if (EDITS_THAT_CLEAR_HISTORY.includes(action.type) && !isUnmovedAnchor(action)) {
     // The edited layout is the new start, so the snapshot of where the last
     // run started goes too.
     const { startSnapshot: _previousStart, ...rest } = state as World;
