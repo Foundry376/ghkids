@@ -502,10 +502,14 @@ export const Stage = ({
     };
   };
 
+  // The stage takes the keyboard focus while the game plays and after picking
+  // from the stacked-actor picker. Focusing scrolls a stage that's partly out of
+  // view (a rule picture near the level's edge, or a big level) to show it, which
+  // moves everything under the mouse, so it never scrolls.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (playback.running && el.current) {
-      el.current.focus();
+      el.current.focus({ preventScroll: true });
     }
 
     let offset: Offset = { top: 0, left: 0 };
@@ -531,7 +535,7 @@ export const Stage = ({
 
   const onBlur = () => {
     if (playback.running) {
-      el.current?.focus();
+      el.current?.focus({ preventScroll: true });
     }
   };
 
@@ -1191,7 +1195,7 @@ export const Stage = ({
       case TOOLS.POINTER:
       default:
         dispatch(select(actor.characterId, selFor([actor.id])));
-        el.current?.focus();
+        el.current?.focus({ preventScroll: true });
         break;
     }
 
