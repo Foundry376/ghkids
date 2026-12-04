@@ -1270,8 +1270,12 @@ export const Stage = ({
     />
   );
 
+  // The player is the only read-only stage that isn't part of a rule recording.
+  const isPlayerStage = interactionMode === "selectable" && !recordingExtent;
+
   const renderDoorDestinations = () => {
-    if (playback.running) return null;
+    // Arrival boxes are for building: players never see them.
+    if (playback.running || isPlayerStage) return null;
 
     const nodes: React.ReactNode[] = [];
 
@@ -1460,8 +1464,7 @@ export const Stage = ({
   // For solid color backgrounds the overlay is never applied.
   const applyFade = isImageBackground && stage.backgroundFade !== false;
   // The grid is for building: hide it while the game plays, and always in the
-  // player (the only read-only stage that isn't part of a rule recording).
-  const isPlayerStage = interactionMode === "selectable" && !recordingExtent;
+  // player.
   const showGrid = !playback.running && !isPlayerStage;
   const backgroundCSS = [
     showGrid
