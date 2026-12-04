@@ -13,8 +13,9 @@ type RGBAImage = Pick<ImageData, "data" | "width" | "height">;
  * background left behind can still be removed with the magic wand, but an
  * erased wall can't be brought back. The edge color is part of the picture when:
  * - clearing it would erase nearly the whole image (a solid tile),
- * - the cleared area would be mostly thin threads and specks rather than open
- *   space (one shade of a grass, dirt or water texture),
+ * - the cleared area would be mostly thin threads rather than open space, and
+ *   what's left is in many pieces (one shade of a grass, dirt or water
+ *   texture; a sprite with a thin margin around it is one piece),
  * - the color also fills much of the inside, cut off from the edges, and the
  *   cleared area isn't wide open either (the bricks of a brick wall, the
  *   stones of a stone wall; a ladder's or a ring's holes sit in a wide-open
@@ -29,7 +30,8 @@ export function removeEdgeBackground(
   {
     tolerance = 24,
     maxClearedFraction = 0.9,
-    minOpenFraction = 0.55,
+    minOpenFraction = 0.7,
+    minKeptPieces = 4,
     maxInsideFraction = 0.15,
     wideOpenFraction = 0.8,
     maxBlendedFraction = 0.6,
@@ -128,6 +130,26 @@ export function removeEdgeBackground(
     }
   }
 
+  // How many pieces the kept pixels fall into. A texture's other shades are
+  // scattered in many pieces; a sprite with a thin margin of background around
+  // it is one piece, so a mostly thin background doesn't count against it.
+  let keptPieces = 0;
+  const seen = new Uint8Array(total);
+  for (let i = 0; i < total && keptPieces < minKeptPieces; i++) {
+    if (cleared[i] || seen[i]) continue;
+    keptPieces++;
+    const stack = [i];
+    seen[i] = 1;
+    while (stack.length) {
+      for (const n of neighbors(stack.pop()!)) {
+        if (!cleared[n] && !seen[n]) {
+          seen[n] = 1;
+          stack.push(n);
+        }
+      }
+    }
+  }
+
   // Background-colored pixels the flood didn't reach, and the kept pixels the
   // cleared area touches: how many of those are close to the background color.
   let inside = 0;
@@ -138,12 +160,12 @@ export function removeEdgeBackground(
     if (isBackground(i)) inside++;
     if (neighbors(i).some((n) => cleared[n])) {
       border++;
-      if (distance(i) <= tolerance * 2) blended++;
+      if (distance(i) <= tolerance * 1.5) blended++;
     }
   }
 
   if (
-    open < minOpenFraction * clearedCount ||
+    (open < minOpenFraction * clearedCount && keptPieces >= minKeptPieces) ||
     (inside > maxInsideFraction * (inside + clearedCount) &&
       open < wideOpenFraction * clearedCount) ||
     blended > maxBlendedFraction * border

@@ -205,4 +205,25 @@ describe("removeEdgeBackground", () => {
     expect(alphaAt(ring, 19, 19)).to.equal(255);
     expect(alphaAt(ring, 19, 8)).to.equal(255);
   });
+
+  it("still clears a thin margin of background around a sprite that nearly fills the picture", () => {
+    // A 1 pixel border, plus a notch in two corners.
+    const img = image((x, y) => {
+      const notch = (x < 5 && y < 5) || (x > 34 && y > 34);
+      return x === 0 || y === 0 || x === 39 || y === 39 || notch ? [255, 255, 255] : BARK;
+    });
+    expect(removeEdgeBackground(img)).to.equal(4 * 39 + 2 * (25 - 9));
+    expect(alphaAt(img, 0, 20)).to.equal(0);
+    expect(alphaAt(img, 2, 2)).to.equal(0);
+    expect(alphaAt(img, 20, 20)).to.equal(255);
+  });
+
+  it("still clears the background around a pale sprite with no outline, like a cloud", () => {
+    const img = image((x, y) =>
+      Math.hypot((x - 20) / 1.5, y - 20) < 12 ? [215, 215, 225] : [255, 255, 255],
+    );
+    removeEdgeBackground(img);
+    expect(alphaAt(img, 0, 0)).to.equal(0);
+    expect(alphaAt(img, 20, 20)).to.equal(255);
+  });
 });
