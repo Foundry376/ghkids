@@ -157,11 +157,17 @@ export const Library: React.FC = () => {
   });
 
   // The appearance clicked in the Appearances panel. It's highlighted, and "+"
-  // copies it, until a different character or actor is selected.
+  // copies it, until a different character or actor is selected. Clicking the
+  // already-selected actor again makes a new selection object with the same
+  // actors, so the reset is keyed on which actors are selected.
   const [pickedAppearanceId, setPickedAppearanceId] = useState<string | null>(null);
+  const { selectedActors } = ui;
+  const selectedActorsKey = selectedActors
+    ? `${selectedActors.worldId}:${selectedActors.stageId}:${selectedActors.actorIds.join(",")}`
+    : "";
   useEffect(() => {
     setPickedAppearanceId(null);
-  }, [ui.selectedCharacterId, ui.selectedActors]);
+  }, [ui.selectedCharacterId, selectedActorsKey]);
 
   const [characterDropdownOpen, setCharacterDropdownOpen] = useState(false);
 
