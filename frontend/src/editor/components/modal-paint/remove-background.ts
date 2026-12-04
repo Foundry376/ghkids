@@ -15,8 +15,10 @@ type RGBAImage = Pick<ImageData, "data" | "width" | "height">;
  * - clearing it would erase nearly the whole image (a solid tile),
  * - the cleared area would be mostly thin threads and specks rather than open
  *   space (one shade of a grass, dirt or water texture),
- * - the color also fills much of the inside, cut off from the edges (the bricks
- *   of a brick wall, the stones of a stone wall), or
+ * - the color also fills much of the inside, cut off from the edges, and the
+ *   cleared area isn't wide open either (the bricks of a brick wall, the
+ *   stones of a stone wall; a ladder's or a ring's holes sit in a wide-open
+ *   background, so those sprites are still cleared), or
  * - it fades into similar colors instead of meeting the sprite's outline (a
  *   gradient, or a texture made of close shades).
  *
@@ -29,6 +31,7 @@ export function removeEdgeBackground(
     maxClearedFraction = 0.9,
     minOpenFraction = 0.55,
     maxInsideFraction = 0.15,
+    wideOpenFraction = 0.8,
     maxBlendedFraction = 0.6,
   } = {},
 ): number {
@@ -141,7 +144,8 @@ export function removeEdgeBackground(
 
   if (
     open < minOpenFraction * clearedCount ||
-    inside > maxInsideFraction * (inside + clearedCount) ||
+    (inside > maxInsideFraction * (inside + clearedCount) &&
+      open < wideOpenFraction * clearedCount) ||
     blended > maxBlendedFraction * border
   ) {
     return 0;

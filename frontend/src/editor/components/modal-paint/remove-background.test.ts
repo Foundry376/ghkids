@@ -180,4 +180,29 @@ describe("removeEdgeBackground", () => {
     expect(alphaAt(img, 0, 0)).to.equal(0);
     expect(alphaAt(img, 20, 20)).to.equal(255);
   });
+
+  it("still clears the background around sprites with holes, like a ladder or a ring", () => {
+    const WOOD: RGB = [140, 90, 40];
+    // Two rails from the top edge to the bottom edge, with a rung every 6 rows:
+    // the gaps between the rungs are enclosed pockets of the background color.
+    const ladder = image((x, y) =>
+      x === 10 || x === 11 || x === 28 || x === 29 || (x > 11 && x < 28 && y % 6 === 0)
+        ? WOOD
+        : PAPER(x, y),
+    );
+    removeEdgeBackground(ladder);
+    expect(alphaAt(ladder, 2, 20)).to.equal(0);
+    expect(alphaAt(ladder, 36, 20)).to.equal(0);
+    expect(alphaAt(ladder, 10, 20)).to.equal(255);
+    expect(alphaAt(ladder, 20, 3)).to.equal(255);
+
+    const ring = image((x, y) => {
+      const d = Math.hypot(x - 19.5, y - 19.5);
+      return d > 9 && d < 14 ? [230, 190, 40] : PAPER(x, y);
+    });
+    removeEdgeBackground(ring);
+    expect(alphaAt(ring, 0, 0)).to.equal(0);
+    expect(alphaAt(ring, 19, 19)).to.equal(255);
+    expect(alphaAt(ring, 19, 8)).to.equal(255);
+  });
 });
