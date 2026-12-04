@@ -151,6 +151,9 @@ const PaintContainer: React.FC = () => {
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [proposedName, setProposedName] = useState("");
   const [isGeneratingName, setIsGeneratingName] = useState(false);
+  // The name can be saved before the proposal arrives, so a late proposal
+  // must not land in the dialog the next time it opens.
+  const nameRequestId = useRef(0);
 
   const saveAndClose = useCallback((generatedSpriteName?: string) => {
     if (!characterId || !appearanceId || !character) return;
@@ -227,10 +230,12 @@ const PaintContainer: React.FC = () => {
     }
 
     const { spriteName, aiPrompt } = model.getState();
+    const requestId = ++nameRequestId.current;
     setProposedName("");
     setIsGeneratingName(true);
     setNameModalOpen(true);
 
+    let name = spriteName;
     try {
       const resp = await makeRequest<{ name?: string }>("/generate-sprite-name", {
         method: "POST",
@@ -238,11 +243,12 @@ const PaintContainer: React.FC = () => {
           ? { prompt: aiPrompt }
           : { imageData: saveData.imageDataURL },
       });
-      setProposedName((resp?.name || spriteName).toLowerCase());
+      name = resp?.name || spriteName;
     } catch (err) {
       console.error("Failed to auto-generate sprite name:", err);
-      setProposedName(spriteName.toLowerCase());
-    } finally {
+    }
+    if (requestId === nameRequestId.current) {
+      setProposedName(name.toLowerCase());
       setIsGeneratingName(false);
     }
   }, [characterId, appearanceId, character, model, saveAndClose]);

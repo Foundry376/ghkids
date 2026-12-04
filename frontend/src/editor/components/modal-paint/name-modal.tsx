@@ -18,20 +18,35 @@ const NameModal: React.FC<NameModalProps> = ({
   onCancel,
 }) => {
   const [name, setName] = useState("");
+  // Set once the user types into the field. The proposed name often arrives a
+  // few seconds after the dialog opens, and it must never replace their text.
+  const [typed, setTyped] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => setName(proposedName), [proposedName]);
+  useEffect(() => {
+    if (isOpen) {
+      setTyped(false);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!typed) {
+      setName(proposedName);
+    }
+  }, [proposedName, typed]);
 
   // Select the proposed name once it arrives so it's easy to type over
   useEffect(() => {
-    if (isOpen && !isGenerating && AUTOFOCUS_TEXT_FIELDS) {
+    if (isOpen && !isGenerating && !typed && AUTOFOCUS_TEXT_FIELDS) {
       const id = setTimeout(() => inputRef.current?.select(), 320);
       return () => clearTimeout(id);
     }
-  }, [isOpen, isGenerating]);
+  }, [isOpen, isGenerating, typed]);
 
   return (
-    <Modal isOpen={isOpen} toggle={onCancel} zIndex={1060}>
+    // The field takes focus as soon as the dialog opens, so a name typed
+    // while the proposal is still loading goes into it.
+    <Modal isOpen={isOpen} toggle={onCancel} zIndex={1060} autoFocus={!AUTOFOCUS_TEXT_FIELDS}>
       <ModalHeader toggle={onCancel}>Name your sprite</ModalHeader>
       <ModalBody>
         <p>What should we call this sprite?</p>
@@ -41,8 +56,11 @@ const NameModal: React.FC<NameModalProps> = ({
           className="form-control"
           placeholder={isGenerating ? "Thinking of a name..." : "Sprite name"}
           value={name}
-          disabled={isGenerating}
-          onChange={(e) => setName(e.target.value)}
+          autoFocus={AUTOFOCUS_TEXT_FIELDS}
+          onChange={(e) => {
+            setTyped(true);
+            setName(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && name.trim()) {
               onSave(name.trim());
@@ -52,12 +70,10 @@ const NameModal: React.FC<NameModalProps> = ({
       </ModalBody>
       <ModalFooter>
         <Button onClick={onCancel}>Back to Painting</Button>
-        <Button
-          color="primary"
-          onClick={() => onSave(name.trim())}
-          disabled={isGenerating || !name.trim()}
-        >
-          {isGenerating && <i className="fa fa-spinner fa-spin" style={{ marginRight: 6 }} />}
+        <Button color="primary" onClick={() => onSave(name.trim())} disabled={!name.trim()}>
+          {isGenerating && !typed && (
+            <i className="fa fa-spinner fa-spin" style={{ marginRight: 6 }} />
+          )}
           Save
         </Button>
       </ModalFooter>
