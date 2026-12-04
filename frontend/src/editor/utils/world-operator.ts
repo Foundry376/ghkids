@@ -65,11 +65,65 @@ import {
 } from "./world-constants";
 
 /**
- * Unticks the world until its history is exhausted, returning it to the state
- * it was in before the game was run. Editing the world clears the history, so
- * this is the state the world was in when the last edit was made.
+ * What going back to the start puts back: the parts of the world a tick can
+ * change (the same ones a history entry covers), on every level, since a run
+ * can switch levels or teleport actors between them. These are references,
+ * not copies - ticks replace these objects rather than changing them.
+ */
+function startSnapshotOf(world: WorldMinimal): HistorySnapshot {
+  return {
+    globals: world.globals,
+    evaluatedRuleDetails: world.evaluatedRuleDetails,
+    stages: Object.fromEntries(
+      Object.entries(world.stages).map(([id, stage]) => [
+        id,
+        { actors: stage.actors, variableValues: stage.variableValues },
+      ]),
+    ),
+  };
+}
+
+/** Whether the game has run since the last edit, so there's a start to go back to. */
+export function canRewindToStart(world: World): boolean {
+  return !!world.startSnapshot || (world.history?.length ?? 0) > 0;
+}
+
+/**
+ * Returns the world to the state it was in before the game was run. Editing
+ * the world clears the history (and the start snapshot), so this is the state
+ * the world was in when the last edit was made.
+ *
+ * The history only keeps the newest MAX_HISTORY_LENGTH ticks, so this restores
+ * the snapshot tick() took when the run began rather than unticking. Worlds
+ * without one (made before the snapshot existed) are unticked as far as their
+ * history goes. The result has no snapshot, so it's what gets saved.
  */
 export function rewindWorldToStart(world: World, characters: Characters): World {
+  const { startSnapshot: start, ...rest } = world;
+  if (start) {
+    const updates: Record<string, unknown> = {
+      globals: u.constant(start.globals),
+      evaluatedRuleDetails: u.constant(start.evaluatedRuleDetails),
+      // Deleting a level is an edit, which drops the snapshot, so every level
+      // in it should still exist. Skip any that doesn't rather than recreate it.
+      stages: Object.fromEntries(
+        Object.entries(start.stages)
+          .filter(([id]) => world.stages[id])
+          .map(([id, stage]) => [
+            id,
+            {
+              actors: u.constant(stage.actors),
+              variableValues: u.constant(stage.variableValues),
+            },
+          ]),
+      ),
+      evaluatedTickFrames: u.constant([]),
+      evaluatedSounds: u.constant([]),
+      history: u.constant([]),
+    };
+    return u(updates, rest) as World;
+  }
+
   let current = world;
 
   while (current.history && current.history.length > 0) {
@@ -1099,6 +1153,8 @@ export default function WorldOperator(
       afterSnapshot as unknown as Record<string, unknown>,
     );
 
+    const recordsHistory = evaluatedSomeRule && !!historyDelta;
+
     const stageUpdates: Record<string, { actors: unknown; variableValues?: unknown }> = {
       [stage.id]: {
         actors: u.constant(actors),
@@ -1119,10 +1175,17 @@ export default function WorldOperator(
       // from the end, so slicing from `length - max` kept only the newest
       // `max - length` entries once the history was half full.)
       history: (values: HistoryItem[]) =>
-        evaluatedSomeRule && historyDelta
-          ? [...values.slice(-(MAX_HISTORY_LENGTH - 1)), historyDelta]
-          : values,
+        recordsHistory ? [...values.slice(-(MAX_HISTORY_LENGTH - 1)), historyDelta] : values,
     };
+
+    // The run is starting: keep the world as it was before this tick, so
+    // going back to the start works however many ticks the history drops.
+    // Stepping all the way back empties the history but leaves the snapshot,
+    // which still holds the run's true start.
+    const { history: previousHistory, startSnapshot } = previousWorld as Partial<World>;
+    if (recordsHistory && previousHistory?.length === 0 && !startSnapshot) {
+      updates.startSnapshot = u.constant(startSnapshotOf(previousWorld));
+    }
 
     if (options.clearInput) {
       updates.input = u.constant({ keys: {}, clicks: {} });

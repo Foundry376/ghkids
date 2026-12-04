@@ -7,6 +7,7 @@ import {
   Actor,
   Characters,
   EditorState,
+  MathOperation,
   RecordingState,
   Rule,
   RuleAction,
@@ -22,9 +23,14 @@ import {
 } from "../components/stage/recording/utils";
 import { WORLDS } from "../constants/constants";
 import { defaultAppearanceId } from "../utils/character-helpers";
-import { extentByShiftingExtent } from "../utils/recording-helpers";
+import { DOOR_VARIABLE_IDS } from "../utils/door-constants";
+import {
+  defaultOperationForValueChange,
+  extentByShiftingExtent,
+  operandForValueChange,
+} from "../utils/recording-helpers";
 import { getCurrentStageForWorld } from "../utils/selectors";
-import { actorFilledPoints } from "../utils/stage-helpers";
+import { actorFilledPoints, getVariableValue } from "../utils/stage-helpers";
 import WorldOperator from "../utils/world-operator";
 
 function stateForEditingRule(
@@ -307,6 +313,30 @@ function recordingReducer(
   }
 }
 
+/**
+ * How to record changing a variable from its value in the before picture to
+ * `after`. Kids almost always mean "add 1" or "subtract 1" when they bump a
+ * score or a counter by one, so record that instead of "Put" the new value,
+ * which would leave the score stuck there. Comparing against the before
+ * picture (not the last value typed) means that editing it again still says
+ * what the rule does overall.
+ */
+function variableOperationForChange(
+  before: string | null | undefined,
+  after: string,
+): { operation: MathOperation; value: { constant: string } } {
+  const operation =
+    before === null || before === undefined ? "set" : defaultOperationForValueChange(before, after);
+  if (operation === "set") {
+    return { operation, value: { constant: after } };
+  }
+  return { operation, value: { constant: `${operandForValueChange(before!, after, operation)}` } };
+}
+
+// A door's destination is a square on the stage, so moving it by one is still
+// "Put", or the door's target would drift each time the rule runs.
+const ABSOLUTE_ACTOR_VARIABLE_IDS: string[] = Object.values(DOOR_VARIABLE_IDS);
+
 function buildActionsFromStageActions(
   { actorId, beforeWorld, afterWorld }: RecordingState,
   action: Actions,
@@ -362,17 +392,28 @@ function buildActionsFromStageActions(
             return moveAction;
           }
           if ("variableValues" in values) {
-            const [key, value] = Object.entries(values.variableValues || {})[0];
-            if (existing.variableValues[key] === value) {
-              return null;
-            }
-            return {
-              type: "variable",
-              actorId: actorId,
-              operation: "set",
-              variable: key,
-              value: { constant: value! },
-            };
+            // Dragging a door's destination changes x and y together.
+            const beforeActor = beforeStage.actors[actorId];
+            const character = characters[existing.characterId];
+            return Object.entries(values.variableValues || {}).flatMap(
+              ([key, value]): RuleAction[] => {
+                if (existing.variableValues[key] === value) {
+                  return [];
+                }
+                const beforeValue =
+                  beforeActor && character && !ABSOLUTE_ACTOR_VARIABLE_IDS.includes(key)
+                    ? getVariableValue(beforeActor, character, key, "=")
+                    : null;
+                return [
+                  {
+                    type: "variable",
+                    actorId: actorId,
+                    variable: key,
+                    ...variableOperationForChange(beforeValue, value ?? ""),
+                  },
+                ];
+              },
+            );
           }
 
           if ("transform" in values && (existing.transform ?? "0") !== (values.transform ?? "0")) {
@@ -403,12 +444,17 @@ function buildActionsFromStageActions(
     case Types.SET_STAGE_VARIABLE_VALUE: {
       // Editing a stage variable's value during recording becomes a
       // stageVariable rule action so the rule reproduces the change.
+      const value = action.value ?? "";
+      const id = action.stageVariableId;
+      if (afterWorld?.stages[action.stageId]?.variableValues[id] === value) {
+        return null;
+      }
+      const beforeValues = (beforeWorld.stages[action.stageId] ?? beforeStage).variableValues;
       return [
         {
           type: "stageVariable",
-          stageVariable: action.stageVariableId,
-          operation: "set",
-          value: { constant: action.value ?? "" },
+          stageVariable: id,
+          ...variableOperationForChange(beforeValues[id], value),
         },
       ];
     }
@@ -418,12 +464,18 @@ function buildActionsFromStageActions(
       if (!("value" in action.changes)) {
         return null;
       }
+      const value = action.changes.value ?? "";
+      if (afterWorld?.globals[action.globalId]?.value === value) {
+        return null;
+      }
+      // Built-in globals (Current Level, Key Pressed...) hold ids, not numbers.
+      const beforeGlobal = beforeWorld.globals[action.globalId];
+      const beforeValue = beforeGlobal && !("type" in beforeGlobal) ? beforeGlobal.value : null;
       return [
         {
           type: "global",
           global: action.globalId,
-          operation: "set",
-          value: { constant: action.changes.value ?? "" },
+          ...variableOperationForChange(beforeValue, value),
         },
       ];
     }

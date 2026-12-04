@@ -4,6 +4,7 @@ import {
   makeActor,
   makeCharacter,
   makeEventGroup,
+  makeGlobals,
   makeInput,
   makeExtent,
   makeRule,
@@ -14,7 +15,7 @@ import {
 } from "./__tests__/test-fixtures";
 import { DOOR_VARIABLE_IDS } from "./door-constants";
 import { getCurrentStageForWorld } from "./selectors";
-import WorldOperator, { rewindWorldToStart } from "./world-operator";
+import WorldOperator, { canRewindToStart, rewindWorldToStart } from "./world-operator";
 import {
   movementOnIdleScenario,
   movementOnKeyPressScenario,
@@ -210,6 +211,142 @@ describe("world-operator integration", () => {
 
       const playedLonger = runSimulation(played, characters, MAX_HISTORY_LENGTH);
       expect(playedLonger.history).to.have.length(MAX_HISTORY_LENGTH);
+    });
+  });
+
+  describe("going back to the start after a long run", () => {
+    // The actor walks right every tick on a wrapping stage, so it never stops.
+    const { world: idleWorld, characters } = movementOnIdleScenario();
+    const stageId = Object.keys(idleWorld.stages)[0];
+    const world: World = {
+      ...idleWorld,
+      stages: {
+        [stageId]: {
+          ...idleWorld.stages[stageId],
+          variableValues: { ...idleWorld.stages[stageId].variableValues, wrapX: "true" },
+        },
+      },
+    };
+    // Not a multiple of the stage's width, so the actor isn't back where it began.
+    const longRun = MAX_HISTORY_LENGTH + 37;
+
+    it("remembers where the run started when it records the first tick", () => {
+      const played = runSimulation(world, characters, 1);
+      expect(played.startSnapshot?.stages[stageId].actors).to.equal(world.stages[stageId].actors);
+      expect(played.startSnapshot?.globals).to.equal(world.globals);
+
+      // Later ticks keep the snapshot from the first one.
+      const playedOn = runSimulation(played, characters, 3);
+      expect(playedOn.startSnapshot).to.equal(played.startSnapshot);
+    });
+
+    it("rewinds to the true start once the history has dropped its oldest ticks", () => {
+      const played = runSimulation(world, characters, longRun);
+      expect(played.history).to.have.length(MAX_HISTORY_LENGTH);
+      expect(played.stages).not.to.deep.equal(world.stages);
+
+      const rewound = rewindWorldToStart(played, characters);
+      expect(rewound.stages).to.deep.equal(world.stages);
+      expect(rewound.globals).to.deep.equal(world.globals);
+      expect(rewound.history).to.have.length(0);
+      expect(canRewindToStart(rewound)).to.equal(false);
+    });
+
+    it("leaves the snapshot out of the rewound world, so it isn't saved", () => {
+      const played = runSimulation(world, characters, longRun);
+      const rewound = rewindWorldToStart(played, characters);
+      expect(rewound).not.to.have.property("startSnapshot");
+      expect(JSON.stringify(rewound)).not.to.contain("startSnapshot");
+    });
+
+    it("still gets to the start after stepping back as far as the history goes", () => {
+      let current = runSimulation(world, characters, longRun);
+      while (current.history.length > 0) {
+        current = WorldOperator(current, characters).untick() as World;
+      }
+      // Stepping back stops 37 ticks in, short of the start...
+      expect(current.stages).not.to.deep.equal(world.stages);
+      expect(canRewindToStart(current)).to.equal(true);
+
+      // ...and playing on from there doesn't make that the new start.
+      current = runSimulation(current, characters, 2);
+      expect(rewindWorldToStart(current, characters).stages).to.deep.equal(world.stages);
+    });
+
+    it("puts every level back after a long run on a level the game switched to", () => {
+      // Level 1's actor switches to level 2, where another actor counts up
+      // the Score every tick.
+      const levelCharacters = {
+        "char-1": makeCharacter({
+          id: "char-1",
+          rules: [
+            makeEventGroup({
+              id: "idle",
+              event: "idle",
+              rules: [
+                makeRule({
+                  id: "win",
+                  mainActorId: "rule-actor",
+                  actors: { "rule-actor": makeActor({ id: "rule-actor", characterId: "char-1" }) },
+                  actions: [
+                    { type: "move", actorId: "rule-actor", delta: { x: 1, y: 0 } },
+                    {
+                      type: "global",
+                      global: "selectedStageId",
+                      operation: "set",
+                      value: { constant: "level-2" },
+                    },
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+        "char-2": makeCharacter({
+          id: "char-2",
+          rules: [
+            makeEventGroup({
+              id: "idle",
+              event: "idle",
+              rules: [
+                makeRule({
+                  id: "count",
+                  mainActorId: "rule-actor",
+                  actors: { "rule-actor": makeActor({ id: "rule-actor", characterId: "char-2" }) },
+                  actions: [
+                    { type: "global", global: "score", operation: "add", value: { constant: "1" } },
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+      };
+      const level1 = makeStage({
+        id: "level-1",
+        actors: { a1: makeActor({ id: "a1", characterId: "char-1", position: { x: 1, y: 1 } }) },
+      });
+      const level2 = makeStage({
+        id: "level-2",
+        actors: { b1: makeActor({ id: "b1", characterId: "char-2", position: { x: 5, y: 5 } }) },
+      });
+      const levelsWorld: World = {
+        ...makeWorld({
+          stage: level1,
+          globals: makeGlobals({ score: { id: "score", name: "Score", value: "0" } }),
+        }),
+        stages: { "level-1": level1, "level-2": level2 },
+      };
+
+      const played = runSimulation(levelsWorld, levelCharacters, longRun);
+      expect(played.globals.selectedStageId.value).to.equal("level-2");
+      expect(played.globals.score.value).to.equal(String(longRun - 1));
+      expect(played.history).to.have.length(MAX_HISTORY_LENGTH);
+
+      const rewound = rewindWorldToStart(played, levelCharacters);
+      expect(rewound.globals.selectedStageId.value).to.equal("level-1");
+      expect(rewound.globals.score.value).to.equal("0");
+      expect(rewound.stages).to.deep.equal(levelsWorld.stages);
     });
   });
 

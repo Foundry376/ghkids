@@ -16,8 +16,9 @@ import WorldOperator, { rewindWorldToStart } from "../utils/world-operator";
 
 /**
  * Edits to the game itself. Each one starts a new "start of the game": the
- * history recorded by playing is dropped, so stepping back (and saving, which
- * rewinds to the start) can't undo the edit.
+ * history recorded by playing (and the snapshot of where the run started) is
+ * dropped, so stepping back (and saving, which rewinds to the start) can't
+ * undo the edit.
  */
 const EDITS_THAT_CLEAR_HISTORY: string[] = [
   Types.UPSERT_ACTORS,
@@ -44,7 +45,10 @@ export default function worldReducer(
   }
 
   if (EDITS_THAT_CLEAR_HISTORY.includes(action.type)) {
-    state = Object.assign({}, state, { history: [] });
+    // The edited layout is the new start, so the snapshot of where the last
+    // run started goes too.
+    const { startSnapshot: _previousStart, ...rest } = state as World;
+    state = Object.assign({}, rest, { history: [] });
   }
 
   state = Object.assign({}, state, {
@@ -53,7 +57,20 @@ export default function worldReducer(
 
   switch (action.type) {
     case Types.SELECT_STAGE_ID: {
-      return u({ globals: { selectedStageId: { value: action.stageId } } }, state);
+      const switchLevel = { globals: { selectedStageId: { value: action.stageId } } };
+      // Picking a level by hand isn't an edit, so the history and the start
+      // snapshot stay. Going back to the start should stay on the level the
+      // user picked, though, so the snapshot takes it too. A rule that
+      // switches the level during a run doesn't come through here, so going
+      // back to the start still undoes that.
+      const { startSnapshot } = state as World;
+      if (startSnapshot) {
+        return u(
+          { ...switchLevel, startSnapshot: u.constant(u(switchLevel, startSnapshot)) },
+          state,
+        );
+      }
+      return u(switchLevel, state);
     }
     case Types.UPDATE_WORLD_METADATA: {
       return u({ metadata: action.metadata }, state);
