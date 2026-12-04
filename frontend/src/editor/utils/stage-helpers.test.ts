@@ -725,9 +725,9 @@ describe("stage-helpers", () => {
 
     describe("constant values", () => {
       it("should return constant string value", () => {
-        expect(resolveRuleValue({ constant: "hello" }, "=", actors, { globals, characters })).to.equal(
-          "hello",
-        );
+        expect(
+          resolveRuleValue({ constant: "hello" }, "=", actors, { globals, characters }),
+        ).to.equal("hello");
       });
 
       it("should return constant numeric value as string", () => {
@@ -737,15 +737,17 @@ describe("stage-helpers", () => {
       });
 
       it("should return empty constant", () => {
-        expect(resolveRuleValue({ constant: "" }, "=", actors, { globals, characters })).to.equal("");
+        expect(resolveRuleValue({ constant: "" }, "=", actors, { globals, characters })).to.equal(
+          "",
+        );
       });
     });
 
     describe("global values", () => {
       it("should resolve global value", () => {
-        expect(resolveRuleValue({ globalId: "score" }, "=", actors, { globals, characters })).to.equal(
-          "100",
-        );
+        expect(
+          resolveRuleValue({ globalId: "score" }, "=", actors, { globals, characters }),
+        ).to.equal("100");
       });
 
       it("should resolve stage global", () => {
@@ -754,7 +756,7 @@ describe("stage-helpers", () => {
         ).to.equal("stage1");
       });
 
-      describe("actor globals", () => {
+      describe("actor references", () => {
         // A rule recorded on "actor:a" keeps that stage id as its rule actor id.
         // Here the rule actor was matched to a different copy, "actor:b".
         const matched: { [id: string]: Actor } = {
@@ -764,37 +766,22 @@ describe("stage-helpers", () => {
           globals: { ...globals, click: { ...globals.click, value: id } },
           characters,
         });
+        const resolve = (val: RuleValue, clickedId = "") =>
+          resolveRuleValue(val, "=", matched, clicked(clickedId));
 
-        const resolve = (val: RuleValue, clickedId: string, use: "condition" | "action") =>
-          resolveRuleValue(val, "=", matched, clicked(clickedId), use);
-
-        describe("in conditions", () => {
-          it("maps a matched stage actor to its rule actor id", () => {
-            expect(resolve({ globalId: "click" }, "actor:b", "condition")).to.equal("actor:a");
-          });
-
-          it("does not let an unmatched stage actor pass as the rule actor with the same id", () => {
-            expect(resolve({ globalId: "click" }, "actor:a", "condition")).to.equal(null);
-          });
-
-          it("keeps the stage id of an actor that isn't in the rule", () => {
-            expect(resolve({ globalId: "click" }, "actor:c", "condition")).to.equal("actor:c");
-          });
+        it("returns an actor global's stage id as stored, even when it equals a rule actor id", () => {
+          expect(resolve({ globalId: "click" }, "actor:a")).to.equal("actor:a");
+          expect(resolve({ globalId: "click" }, "actor:b")).to.equal("actor:b");
+          expect(resolve({ globalId: "click" }, "actor:c")).to.equal("actor:c");
         });
 
-        describe("in actions", () => {
-          it("uses the clicked actor's stage id, even when it matches a rule actor id", () => {
-            expect(resolve({ globalId: "click" }, "actor:a", "action")).to.equal("actor:a");
-            expect(resolve({ globalId: "click" }, "actor:b", "action")).to.equal("actor:b");
-          });
+        it("maps a constant naming a rule actor to the stage actor it matched", () => {
+          expect(resolve({ constant: "actor:a" })).to.equal("actor:b");
+        });
 
-          it("maps a constant naming a rule actor to the stage actor it matched", () => {
-            expect(resolve({ constant: "actor:a" }, "", "action")).to.equal("actor:b");
-          });
-
-          it("leaves other constants alone", () => {
-            expect(resolve({ constant: "actor:c" }, "", "action")).to.equal("actor:c");
-          });
+        it("leaves other constants alone", () => {
+          expect(resolve({ constant: "actor:c" })).to.equal("actor:c");
+          expect(resolve({ constant: "constructor" })).to.equal("constructor");
         });
       });
 
@@ -1541,9 +1528,9 @@ describe("stage-helpers", () => {
     it("rejects ones that aren't, like a character variable passed off as a world one", () => {
       expect(ruleValueTargetExists({ globalId: "var:hp" }, world, actors)).to.equal(false);
       expect(ruleValueTargetExists({ stageVariableId: "gone" }, world, actors)).to.equal(false);
-      expect(ruleValueTargetExists({ actorId: "removed", variableId: "hp" }, world, actors)).to.equal(
-        false,
-      );
+      expect(
+        ruleValueTargetExists({ actorId: "removed", variableId: "hp" }, world, actors),
+      ).to.equal(false);
     });
   });
 });

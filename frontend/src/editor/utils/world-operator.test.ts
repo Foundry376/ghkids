@@ -453,8 +453,8 @@ describe("world-operator integration", () => {
       expect(result.globals.selectedStageId.value).to.equal("stage-2");
       expect(result.stages["stage-1"].actors["rule-actor"].position).to.deep.equal({ x: 2, y: 1 });
       expect(result.stages["stage-2"]).to.equal(level2);
-      });
     });
+  });
 
   describe("clicking one of several copies", () => {
     // The rule was recorded on slot-b, so its rule actor keeps slot-b's stage id
@@ -559,6 +559,55 @@ describe("world-operator integration", () => {
         makeInput({ clicks: ["actor:slot-c"] }),
       ]);
       expect(result.globals.cameraFollow.value).to.equal("actor:slot-c");
+    });
+  });
+
+  describe("comparing actors from different places", () => {
+    // Bunny's "target" variable holds a stage actor id, as it would after
+    // "Put Clicked Actor into target". The rule was recorded on bunny-rec but
+    // matches bunny-2 here, so its rule actor id isn't bunny-2's stage id.
+    const recordedId = "actor:bunny-rec";
+    const hopWhenTargetClicked = makeRule({
+      id: "hop-when-target-clicked",
+      mainActorId: recordedId,
+      actors: { [recordedId]: makeActor({ id: recordedId, characterId: "bunny" }) },
+      conditions: [
+        {
+          key: "clicked-target",
+          enabled: true,
+          left: { globalId: "click" },
+          comparator: "=",
+          right: { actorId: recordedId, variableId: "target" },
+        },
+      ],
+      actions: [{ type: "appearance", actorId: recordedId, value: { constant: "hopped" } }],
+    });
+    const characters = {
+      bunny: makeCharacter({
+        id: "bunny",
+        rules: [hopWhenTargetClicked],
+        variables: { target: { id: "target", name: "target", defaultValue: "" } },
+      }),
+    };
+    const world = makeWorld({
+      stage: makeStage({
+        id: "stage-1",
+        actors: {
+          "actor:bunny-2": makeActor({
+            id: "actor:bunny-2",
+            characterId: "bunny",
+            position: { x: 2, y: 5 },
+            variableValues: { target: "actor:bunny-2" },
+          }),
+        },
+      }),
+    });
+
+    it("matches Clicked Actor against an actor id stored in a variable", () => {
+      const result = runSimulation(world, characters, 1, [
+        makeInput({ clicks: ["actor:bunny-2"] }),
+      ]);
+      expect(result.stages["stage-1"].actors["actor:bunny-2"].appearance).to.equal("hopped");
     });
   });
 
