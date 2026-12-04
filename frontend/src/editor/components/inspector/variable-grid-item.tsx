@@ -429,6 +429,13 @@ export const VariableGridItem = ({
               onBlurValue(definition.id, e.target.value);
             }
           }}
+          onKeyDown={(e) => {
+            // Enter finishes the edit. Left focused, the box would commit on
+            // the next blur - and the transport buttons act on press, before
+            // the blur, so a Step would run first and the commit would then
+            // make the stepped layout the new start.
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
         />
       );
     }
