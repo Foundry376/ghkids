@@ -357,6 +357,8 @@ function buildActionsFromStageActions(
   // stay here without it. So also switch to the door's level, which kids can
   // delete if they're sending something other than the player through. Only
   // once per rule, and never over a level change the rule already makes.
+  // The rule can run on any door of this kind, so switch to the level of the
+  // door it goes through, not the one in the picture.
   let changesLevel = (actions ?? []).some(
     (a) => a.type === "global" && a.global === "selectedStageId",
   );
@@ -373,7 +375,7 @@ function buildActionsFromStageActions(
       type: "global",
       global: "selectedStageId",
       operation: "set",
-      value: { constant: destStageId },
+      value: { actorId: door.id, variableId: DOOR_VARIABLE_IDS.destinationStage },
     };
   };
 

@@ -263,7 +263,12 @@ export const RecordingActions = (props: { characters: Characters; recording: Rec
     if (a.type === "global") {
       const declaration = beforeWorld.globals[a.global];
 
-      if ("type" in declaration && declaration.type === "stage" && "constant" in a.value) {
+      // A level from the list, or the level of a door the rule goes through.
+      if (
+        "type" in declaration &&
+        declaration.type === "stage" &&
+        ("constant" in a.value || "actorId" in a.value)
+      ) {
         return (
           <>
             Set

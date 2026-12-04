@@ -775,4 +775,82 @@ describe("world-operator integration", () => {
       expect(rewound.stages).to.deep.equal(doorWorld.stages);
     });
   });
+
+  describe("going through a door with a level change", () => {
+    // Recorded on a door to level 2: teleport, then go to the door's level.
+    // Every door is the same character, so the rule runs on any of them.
+    const useDoor = makeRule({
+      id: "use-door",
+      mainActorId: "rule-hero",
+      actors: {
+        "rule-hero": makeActor({ id: "rule-hero", characterId: "hero" }),
+        "rule-door": makeActor({ id: "rule-door", characterId: "door", position: { x: 1, y: 0 } }),
+      },
+      extent: makeExtent({ xmax: 1 }),
+      actions: [
+        { type: "teleport", actorId: "rule-hero", doorActorId: "rule-door" },
+        {
+          type: "global",
+          global: "selectedStageId",
+          operation: "set",
+          value: { actorId: "rule-door", variableId: DOOR_VARIABLE_IDS.destinationStage },
+        },
+      ],
+    });
+    const characters = {
+      hero: makeCharacter({
+        id: "hero",
+        rules: [makeEventGroup({ id: "idle", event: "idle", rules: [useDoor] })],
+      }),
+      door: makeCharacter({ id: "door", kind: "door" }),
+    };
+
+    function playThroughDoorTo(destStage: string) {
+      const start = makeStage({
+        id: "level-1",
+        actors: {
+          hero: makeActor({ id: "hero", characterId: "hero", position: { x: 1, y: 1 } }),
+          door: makeActor({
+            id: "door",
+            characterId: "door",
+            position: { x: 2, y: 1 },
+            variableValues: {
+              [DOOR_VARIABLE_IDS.destinationX]: "4",
+              [DOOR_VARIABLE_IDS.destinationY]: "4",
+              [DOOR_VARIABLE_IDS.destinationStage]: destStage,
+            },
+          }),
+        },
+      });
+      const world: World = {
+        ...makeWorld({ stage: start }),
+        stages: {
+          "level-1": start,
+          "level-2": makeStage({ id: "level-2", actors: {} }),
+          "level-3": makeStage({ id: "level-3", actors: {} }),
+        },
+      };
+      return runSimulation(world, characters, 1);
+    }
+
+    it("goes to the level of the door the hero went through", () => {
+      const played = playThroughDoorTo("level-3");
+      expect(played.globals.selectedStageId.value).to.equal("level-3");
+      expect(played.stages["level-3"].actors.hero.position).to.deep.equal({ x: 4, y: 4 });
+    });
+
+    it("stays on this level for a door that doesn't leave it", () => {
+      for (const dest of ["", "level-1"]) {
+        const played = playThroughDoorTo(dest);
+        expect(played.globals.selectedStageId.value).to.equal("level-1");
+        expect(played.stages["level-1"].actors.hero.position).to.deep.equal({ x: 4, y: 4 });
+      }
+    });
+
+    it("stays on this level for a door to a level that was deleted", () => {
+      const played = playThroughDoorTo("level-gone");
+      expect(played.globals.selectedStageId.value).to.equal("level-1");
+      expect(played.stages["level-1"].actors.hero).to.exist;
+    });
+  });
 });

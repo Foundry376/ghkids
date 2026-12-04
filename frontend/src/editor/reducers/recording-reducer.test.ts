@@ -409,16 +409,26 @@ describe("recordingReducer: walking through a door in the after picture", () => 
     } as unknown as EditorState;
   }
 
-  function recordAndWalk(state: EditorState, recording?: RecordingState, actorId = "hero") {
-    const start =
-      recording ??
-      recordingReducer(
-        initialState.recording,
-        { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "hero-char", actor: hero },
-        state,
-      );
+  // Start recording the hero, with the frame grown to take in the door.
+  function startRecordingWithDoor(state: EditorState) {
+    const recording = recordingReducer(
+      initialState.recording,
+      { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "hero-char", actor: hero },
+      state,
+    );
     return recordingReducer(
-      start,
+      recording,
+      {
+        type: Types.SET_RECORDING_EXTENT,
+        extent: { xmin: 2, xmax: 3, ymin: 2, ymax: 3, ignored: {} },
+      },
+      state,
+    );
+  }
+
+  function recordAndWalk(state: EditorState, recording?: RecordingState, actorId = "hero") {
+    return recordingReducer(
+      recording ?? startRecordingWithDoor(state),
       changeActors(
         { worldId: WORLDS.AFTER, stageId: "stage-1", actorIds: [actorId] },
         { position: { x: 3, y: 2 } },
@@ -427,11 +437,12 @@ describe("recordingReducer: walking through a door in the after picture", () => 
     );
   }
 
+  // The level of the door the rule goes through, since it can run on any door.
   const setLevel2 = {
     type: "global",
     global: "selectedStageId",
     operation: "set",
-    value: { constant: "stage-2" },
+    value: { actorId: "door", variableId: "door-dest-stage" },
   };
 
   it("also switches to the door's level when it leads to another level", () => {
@@ -442,6 +453,7 @@ describe("recordingReducer: walking through a door in the after picture", () => 
       setLevel2,
     ]);
     // The after picture still shows the rule's own level.
+    expect(next.afterWorld.globals.selectedStageId.value).to.equal("stage-2");
     expect(getCurrentStageForWorld(next.afterWorld)?.id).to.equal("stage-1");
   });
 
@@ -460,20 +472,7 @@ describe("recordingReducer: walking through a door in the after picture", () => 
   it("doesn't add a second level change", () => {
     const friend = makeActor({ id: "friend", characterId: "hero-char", position: { x: 2, y: 3 } });
     const state = stateWithDoorTo("stage-2", { friend });
-    let next = recordingReducer(
-      initialState.recording,
-      { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "hero-char", actor: hero },
-      state,
-    );
-    next = recordingReducer(
-      next,
-      {
-        type: Types.SET_RECORDING_EXTENT,
-        extent: { xmin: 2, xmax: 3, ymin: 2, ymax: 3, ignored: {} },
-      },
-      state,
-    );
-    next = recordAndWalk(state, next);
+    let next = recordAndWalk(state);
     next = recordAndWalk(state, next, "friend");
     expect(next.actions!.filter((a) => a.type === "global")).to.deep.equal([setLevel2]);
     expect(next.actions!.filter((a) => a.type === "teleport")).to.have.length(2);
@@ -482,12 +481,7 @@ describe("recordingReducer: walking through a door in the after picture", () => 
   it("keeps a level change the rule already makes", () => {
     const state = stateWithDoorTo("stage-2");
     let next = recordingReducer(
-      initialState.recording,
-      { type: Types.SETUP_RECORDING_FOR_ACTOR, characterId: "hero-char", actor: hero },
-      state,
-    );
-    next = recordingReducer(
-      next,
+      startRecordingWithDoor(state),
       upsertGlobal(WORLDS.AFTER, "selectedStageId", { value: "stage-3" }),
       state,
     );
