@@ -19,6 +19,7 @@ import { RELATIVE_TRANSFORMS } from "../components/inspector/transform-lookup";
 import { DEFAULT_APPEARANCE_INFO } from "../components/sprites/sprite";
 import { STAGE_CELL_SIZE } from "../constants/constants";
 import { getStageBackground, getStageHeight, getStageWidth } from "./builtin-stage-variables";
+import { deepClone, makeId } from "./utils";
 
 export function buildActorSelection(worldId: string, stageId: string, actorIds: string[]) {
   return { worldId, stageId, actorIds };
@@ -705,6 +706,25 @@ export function findRule(
     return [results[0].rule, results[0].parent, results[0].index];
   }
   return [null, { rules: [] }, 0] as const;
+}
+
+/**
+ * Deep-copy a rule, rule box or comment, giving every node in it (and a box's
+ * "When" check) a fresh id so editing the copy never touches the original.
+ */
+export function cloneRuleWithFreshIds<T extends RuleTreeItem>(item: T): T {
+  const copy = deepClone(item);
+  const rewrite = (node: RuleTreeItem) => {
+    node.id = makeId("rule");
+    if (node.type === "group-flow" && node.check) {
+      node.check.id = `${node.id}-check`;
+    }
+    if ("rules" in node) {
+      node.rules.forEach(rewrite);
+    }
+  };
+  rewrite(copy);
+  return copy;
 }
 
 /**
