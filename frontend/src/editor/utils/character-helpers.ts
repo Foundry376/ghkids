@@ -6,6 +6,26 @@ export function defaultAppearanceId(spritesheet: Character["spritesheet"]): stri
 }
 
 /**
+ * The appearance highlighted in the Appearances panel, which is also the one
+ * the panel's "+" button copies: the appearance the user clicked in the panel,
+ * or else the one the selected actor is showing. Ids the character doesn't have
+ * (a deleted appearance, or one from a previously selected character) are
+ * skipped. Returns null when neither applies.
+ */
+export function highlightedAppearanceId(
+  spritesheet: Character["spritesheet"],
+  pickedAppearanceId: string | null,
+  selectedActorAppearanceId: string | null,
+): string | null {
+  for (const id of [pickedAppearanceId, selectedActorAppearanceId]) {
+    if (id && spritesheet.appearances[id]) {
+      return id;
+    }
+  }
+  return null;
+}
+
+/**
  * Makes an independent copy of a character under a new id. The copy gets its own
  * spritesheet, variables and rules (with fresh rule ids), and every actor in its
  * rules that was the original character now refers to the copy, so the copy's
