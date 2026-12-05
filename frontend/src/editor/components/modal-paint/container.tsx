@@ -5,7 +5,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { makeRequest } from "../../../helpers/api";
 import { Actor, Character, Characters, EditorState } from "../../../types";
 
-import { adjustForAppearanceAnchorChange, changeCharacterAppearanceName, createCharacterAppearance, upsertCharacter } from "../../actions/characters-actions";
+import { adjustForAppearanceAnchorChange, changeCharacterAppearanceName, upsertCharacter } from "../../actions/characters-actions";
 import { paintCharacterAppearance } from "../../actions/ui-actions";
 import { isTextInput, makeId } from "../../utils/utils";
 
@@ -23,6 +23,33 @@ const SAVE_ERROR_MESSAGE =
   `Sorry, an error occurred and we're unable to save your image. Did you copy/paste,` +
   ` import from a file, or use the AI Generation feature? Please let me know at` +
   ` ben@foundry376.com and include what browser you're using!`;
+
+type SaveData = NonNullable<ReturnType<PaintModel["getSaveData"]>>;
+
+// The spritesheet fields that store a saved drawing as `appearanceId`.
+function spritesheetForSaveData(
+  saveData: SaveData,
+  appearanceId: string,
+  name: string | undefined,
+) {
+  return {
+    appearances: {
+      [appearanceId]: [saveData.imageDataURL],
+    },
+    appearanceNames: {
+      [appearanceId]: name,
+    },
+    appearanceInfo: {
+      [appearanceId]: {
+        anchor: saveData.anchorSquare,
+        filled: saveData.filled,
+        width: saveData.width,
+        height: saveData.height,
+        variableOverlay: saveData.variableOverlay,
+      },
+    },
+  };
+}
 
 const PaintContainer: React.FC = () => {
   const reduxDispatch = useDispatch();
@@ -135,14 +162,61 @@ const PaintContainer: React.FC = () => {
     [model],
   );
 
+  // If the anchor square moved, shift every rule and placed actor that uses
+  // the open appearance so the artwork stays in exactly the same squares. Both
+  // anchors are in the coordinates of the image that was opened, so trimming
+  // empty squares off the saved image doesn't count as a move.
+  const adjustForAnchorChange = useCallback(
+    (saveData: SaveData) => {
+      if (!characterId || !appearanceId || !character) return;
+      const prevAnchor = character.spritesheet.appearanceInfo?.[appearanceId]?.anchor || {
+        x: 0,
+        y: 0,
+      };
+      reduxDispatch(
+        adjustForAppearanceAnchorChange(
+          characterId,
+          appearanceId,
+          prevAnchor,
+          saveData.anchorInOpenedImage,
+        ),
+      );
+    },
+    [characterId, appearanceId, character, reduxDispatch],
+  );
+
+  // Saves the drawing on the canvas to the open appearance, then opens a new
+  // appearance that starts as a copy of it, so nothing drawn since the editor
+  // opened (an AI drawing, say) is lost.
   const handleDuplicateAppearance = useCallback(() => {
     if (!characterId || !character || !appearanceId) return;
-    const { spritesheet } = character;
-    const existingData = spritesheet.appearances[appearanceId];
+
+    const saveData = model.getSaveData(character, appearanceId);
+    if (!saveData) {
+      alert(SAVE_ERROR_MESSAGE);
+      return;
+    }
+
     const newAppearanceId = makeId("appearance");
-    reduxDispatch(createCharacterAppearance(characterId, newAppearanceId, existingData ? existingData[0] : null));
+    const saved = spritesheetForSaveData(
+      saveData,
+      appearanceId,
+      character.spritesheet.appearanceNames?.[appearanceId],
+    );
+    const copy = spritesheetForSaveData(saveData, newAppearanceId, "untitled");
+
+    adjustForAnchorChange(saveData);
+    reduxDispatch(
+      upsertCharacter(characterId, {
+        spritesheet: {
+          appearances: { ...saved.appearances, ...copy.appearances },
+          appearanceNames: { ...saved.appearanceNames, ...copy.appearanceNames },
+          appearanceInfo: { ...saved.appearanceInfo, ...copy.appearanceInfo },
+        },
+      }),
+    );
     reduxDispatch(paintCharacterAppearance(characterId, newAppearanceId));
-  }, [characterId, character, appearanceId, reduxDispatch]);
+  }, [characterId, character, appearanceId, reduxDispatch, model, adjustForAnchorChange]);
 
   const handleClose = useCallback(() => {
     reduxDispatch(paintCharacterAppearance(null));
@@ -168,50 +242,21 @@ const PaintContainer: React.FC = () => {
     setNameModalOpen(false);
     reduxDispatch(paintCharacterAppearance(null));
 
-    // If the anchor square moved, shift every rule and placed actor that uses
-    // this appearance so the artwork stays in exactly the same squares. Both
-    // anchors are in the coordinates of the image that was opened, so trimming
-    // empty squares off the saved image doesn't count as a move.
-    const prevAnchor = character.spritesheet.appearanceInfo?.[appearanceId]?.anchor || {
-      x: 0,
-      y: 0,
-    };
-
     // Update character data after small delay
     setTimeout(() => {
-      reduxDispatch(
-        adjustForAppearanceAnchorChange(
-          characterId,
-          appearanceId,
-          prevAnchor,
-          saveData.anchorInOpenedImage,
-        ),
-      );
+      adjustForAnchorChange(saveData);
       reduxDispatch(
         upsertCharacter(characterId, {
           name: generatedSpriteName || character.name,
-          spritesheet: {
-            appearances: {
-              [appearanceId]: [saveData.imageDataURL],
-            },
-            appearanceNames: {
-              [appearanceId]:
-                generatedSpriteName || character.spritesheet.appearanceNames?.[appearanceId],
-            },
-            appearanceInfo: {
-              [appearanceId]: {
-                anchor: saveData.anchorSquare,
-                filled: saveData.filled,
-                width: saveData.width,
-                height: saveData.height,
-                variableOverlay: saveData.variableOverlay,
-              },
-            },
-          },
+          spritesheet: spritesheetForSaveData(
+            saveData,
+            appearanceId,
+            generatedSpriteName || character.spritesheet.appearanceNames?.[appearanceId],
+          ),
         }),
       );
     }, 10);
-  }, [characterId, appearanceId, character, reduxDispatch, model]);
+  }, [characterId, appearanceId, character, reduxDispatch, model, adjustForAnchorChange]);
 
   // Unnamed sprites are named by the user before saving, with an AI proposal
   // prefilled from the artwork and (if it was drawn with AI) the user's prompt.

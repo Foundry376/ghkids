@@ -8,6 +8,26 @@ import { getCurrentStageForWorld } from "../utils/selectors";
 import { buildActorSelection } from "../utils/stage-helpers";
 import initialState from "./initial-state";
 
+/**
+ * The inspector shows and edits the selected actors, so they have to be on the
+ * level the stage is showing. When the level changes (the Level menu, a rule
+ * that sets Current Level, undo...), deselect the actors that aren't on the new
+ * level. An actor that went through a door to the new level stays selected.
+ */
+export function withSelectionOnCurrentLevel(state: EditorState): EditorState {
+  const selection = state.ui.selectedActors;
+  if (!selection || selection.worldId !== state.world.id) {
+    return state;
+  }
+  const stage = getCurrentStageForWorld(state.world);
+  if (!stage || stage.id === selection.stageId) {
+    return state;
+  }
+  const actorIds = selection.actorIds.filter((id) => stage.actors[id]);
+  const selectedActors = actorIds.length ? { ...selection, stageId: stage.id, actorIds } : null;
+  return Object.assign({}, state, { ui: Object.assign({}, state.ui, { selectedActors }) });
+}
+
 export default function uiReducer(
   state = initialState.ui,
   action: Actions,
