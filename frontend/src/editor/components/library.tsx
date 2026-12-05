@@ -29,7 +29,11 @@ import {
 import { Character } from "../../types";
 import { useDraggableContainer } from "../../hooks/useDraggableContainer";
 import { useEditorSelector } from "../../hooks/redux";
-import { cloneCharacter, defaultAppearanceId } from "../utils/character-helpers";
+import {
+  characterIdsFrontFirst,
+  cloneCharacter,
+  defaultAppearanceId,
+} from "../utils/character-helpers";
 import { getSelectedActors } from "../utils/selectors";
 import { spriteDragOffsetForTileGrab } from "../utils/stage-helpers";
 import { makeId } from "../utils/utils";
@@ -242,10 +246,7 @@ export const Library: React.FC = () => {
   const renderCharactersPanel = () => {
     return (
       <div className="item-grid" onClick={onClickCharactersBackground}>
-        {(characterZOrder.length > 0
-          ? characterZOrder.filter((id) => characters[id])
-          : Object.keys(characters)
-        ).map((id) => (
+        {characterIdsFrontFirst(characters, characterZOrder).map((id) => (
           <LibraryItem
             key={id}
             dragType="sprite"

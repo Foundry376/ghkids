@@ -1,8 +1,24 @@
-import { Actor, Character, RuleAction, RuleTreeItem } from "../../types";
+import { Actor, Character, Characters, RuleAction, RuleTreeItem } from "../../types";
 import { deepClone, makeId } from "./utils";
 
 export function defaultAppearanceId(spritesheet: Character["spritesheet"]): string {
   return Object.keys(spritesheet.appearances)[0];
+}
+
+/**
+ * Returns character ids in the order the Set Character Order dialog and the
+ * Library list them: the character drawn in front of the others, whose actors
+ * also take their turn first on each step, comes first. `characterZOrder` is
+ * stored the other way round (bottom-most first). Characters missing from it
+ * go last, since the stage draws them underneath and runs them last.
+ */
+export function characterIdsFrontFirst(
+  characters: Characters,
+  characterZOrder: string[],
+): string[] {
+  const ordered = characterZOrder.filter((id) => characters[id]).reverse();
+  const missing = Object.keys(characters).filter((id) => !ordered.includes(id));
+  return [...ordered, ...missing];
 }
 
 /**

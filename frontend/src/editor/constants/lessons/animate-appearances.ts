@@ -151,7 +151,7 @@ export const animateAppearancesLessonContent: TutorialStepContent[] = [
     pose: "standing-pointing",
     text: `Click the bird in the character library.`,
     annotation: {
-      selectors: [`[data-tutorial-id=characters] .item:last-child`],
+      selectors: [`[data-tutorial-id=characters] .item:first-child`],
       style: "outline",
     },
     onEnter: (dispatch) => {
