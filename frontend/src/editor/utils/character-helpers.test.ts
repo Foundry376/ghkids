@@ -1,6 +1,11 @@
 import { expect } from "chai";
 import { Actor, Character, Rule, RuleTreeFlowItem, RuleTreeItem } from "../../types";
-import { cloneCharacter } from "./character-helpers";
+import {
+  characterIdsFrontFirst,
+  cloneCharacter,
+  highlightedAppearanceId,
+} from "./character-helpers";
+import { sortActorIdsByTickOrder } from "./stage-helpers";
 
 const extent = { xmin: 0, xmax: 1, ymin: 0, ymax: 0, ignored: {} };
 
@@ -117,5 +122,66 @@ describe("cloneCharacter", () => {
     expect(originalRule.name).to.equal("Roll past the peg");
     expect(originalRule.actors.a1.characterId).to.equal("ball");
     expect(original.id).to.equal("ball");
+  });
+});
+
+describe("highlightedAppearanceId", () => {
+  const spritesheet = {
+    appearances: { hole: ["a"], up: ["b"], dizzy: ["c"] },
+    appearanceNames: { hole: "Hole", up: "Up", dizzy: "Dizzy" },
+  };
+
+  it("prefers the appearance clicked in the panel over the selected actor's", () => {
+    expect(highlightedAppearanceId(spritesheet, "dizzy", "up")).to.equal("dizzy");
+  });
+
+  it("uses the appearance clicked in the panel when no actor is selected", () => {
+    expect(highlightedAppearanceId(spritesheet, "up", null)).to.equal("up");
+  });
+
+  it("falls back to the selected actor's appearance", () => {
+    expect(highlightedAppearanceId(spritesheet, null, "up")).to.equal("up");
+  });
+
+  it("skips ids the character doesn't have", () => {
+    expect(highlightedAppearanceId(spritesheet, "deleted", "up")).to.equal("up");
+    expect(highlightedAppearanceId(spritesheet, "deleted", "other")).to.equal(null);
+    expect(highlightedAppearanceId(spritesheet, null, null)).to.equal(null);
+  });
+});
+
+describe("characterIdsFrontFirst", () => {
+  const characters = Object.fromEntries(
+    ["road", "car", "duck"].map((id) => [id, { ...makeBall(), id, name: id }]),
+  );
+
+  it("lists the character drawn in front first (characterZOrder is bottom-most first)", () => {
+    expect(characterIdsFrontFirst(characters, ["road", "car", "duck"])).to.deep.equal([
+      "duck",
+      "car",
+      "road",
+    ]);
+  });
+
+  it("starts with the character whose actors take their turn first", () => {
+    const characterZOrder = ["duck", "road", "car"];
+    const actors = {
+      a1: actor("a1", "duck"),
+      a2: actor("a2", "road"),
+      a3: actor("a3", "car"),
+    };
+    const firstActorId = sortActorIdsByTickOrder(actors, characterZOrder)[0];
+    expect(characterIdsFrontFirst(characters, characterZOrder)[0]).to.equal(
+      actors[firstActorId as keyof typeof actors].characterId,
+    );
+  });
+
+  it("skips deleted characters and puts characters missing from the order last", () => {
+    expect(characterIdsFrontFirst(characters, ["gone", "car", "road"])).to.deep.equal([
+      "road",
+      "car",
+      "duck",
+    ]);
+    expect(characterIdsFrontFirst(characters, [])).to.deep.equal(["road", "car", "duck"]);
   });
 });

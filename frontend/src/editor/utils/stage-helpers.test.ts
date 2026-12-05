@@ -23,10 +23,12 @@ import {
   findRule,
   getVariableValue,
   moveOntoStage,
+  onStageBackgroundImageLoaded,
   pointApplyingTransform,
   pointByAdding,
   pointIsInside,
   pointIsOutside,
+  prepareCrossoriginImages,
   resolveRuleValue,
   ruleValueTargetExists,
   sortActorIdsByTickOrder,
@@ -1601,6 +1603,59 @@ describe("stage-helpers", () => {
       expect(
         ruleValueTargetExists({ actorId: "removed", variableId: "hp" }, world, actors),
       ).to.equal(false);
+    });
+  });
+
+  describe("onStageBackgroundImageLoaded", () => {
+    // No DOM under mocha: stand in for Image so the test can say when it loads.
+    class FakeImage {
+      static created: FakeImage[] = [];
+      crossOrigin = "";
+      src = "";
+      onload: (() => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      constructor() {
+        FakeImage.created.push(this);
+      }
+    }
+    const g = globalThis as unknown as { Image?: unknown };
+    let originalImage: unknown;
+    beforeEach(() => {
+      originalImage = g.Image;
+      g.Image = FakeImage;
+      FakeImage.created = [];
+    });
+    afterEach(() => {
+      g.Image = originalImage;
+      prepareCrossoriginImages([]);
+    });
+
+    const stageWithBackground = (url: string) =>
+      ({ variableValues: { background: `url(${url})` } }) as unknown as Parameters<
+        typeof prepareCrossoriginImages
+      >[0][0];
+
+    it("tells subscribers when a level background image finishes loading", () => {
+      let calls = 0;
+      const unsubscribe = onStageBackgroundImageLoaded(() => calls++);
+      prepareCrossoriginImages([stageWithBackground("https://example.com/bg-a.png")]);
+      expect(FakeImage.created.length).to.equal(1);
+      expect(FakeImage.created[0].src).to.equal("https://example.com/bg-a.png");
+
+      FakeImage.created[0].onload!();
+      expect(calls).to.equal(1);
+
+      unsubscribe();
+      prepareCrossoriginImages([stageWithBackground("https://example.com/bg-b.png")]);
+      FakeImage.created[1].onload!();
+      expect(calls).to.equal(1);
+    });
+
+    it("doesn't reload an image it already has", () => {
+      const stage = stageWithBackground("https://example.com/bg-c.png");
+      prepareCrossoriginImages([stage]);
+      prepareCrossoriginImages([stage]);
+      expect(FakeImage.created.length).to.equal(1);
     });
   });
 });

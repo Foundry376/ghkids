@@ -6,6 +6,7 @@ import { Button, ButtonDropdown, DropdownItem, DropdownMenu, DropdownToggle } fr
 import { Store } from "redux";
 import { createWorld, fetchWorld, updateWorldInfo } from "../actions/main-actions";
 import { updatePlaybackState } from "../editor/actions/ui-actions";
+import { DESCRIPTION_MAX_LENGTH } from "../editor/constants/constants";
 import { RootPlayer } from "../editor/root-player";
 import { getCurrentStage } from "../editor/utils/selectors";
 import { useAppSelector } from "../hooks/redux";
@@ -376,12 +377,15 @@ const PlayPage: React.FC = () => {
               />
               <textarea
                 value={editingInfo.description}
-                maxLength={300}
+                maxLength={DESCRIPTION_MAX_LENGTH}
                 rows={3}
                 placeholder="Describe your game - how to play, who made it..."
                 aria-label="Description"
                 onChange={(e) => setEditingInfo({ ...editingInfo, description: e.target.value })}
               />
+              <div className="play-landing__edit-info-count">
+                {editingInfo.description.length} / {DESCRIPTION_MAX_LENGTH}
+              </div>
               {world.version === "published" && (
                 <label className="play-landing__edit-info-allow-copies">
                   <input
