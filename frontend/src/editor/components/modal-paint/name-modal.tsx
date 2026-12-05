@@ -25,6 +25,8 @@ const NameModal: React.FC<NameModalProps> = ({
   const typedName = useRef("");
 
   useEffect(() => {
+    // An empty field (cleared after the last sprite was saved) has no typing.
+    if (!name) typedName.current = "";
     if (isOpen && name && name !== typedName.current && AUTOFOCUS_TEXT_FIELDS) {
       const id = setTimeout(() => inputRef.current?.select(), 320);
       return () => clearTimeout(id);
