@@ -7,6 +7,9 @@ const PERFORM_UNDO = "PERFORM_UNDO";
 const PERFORM_REDO = "PERFORM_REDO";
 const PUSH_STACK = "PUSH_STACK";
 
+/** How many edits Undo can take back. */
+export const MAX_UNDO_STEPS = 50;
+
 type UndoAction = { type: typeof PERFORM_UNDO };
 type RedoAction = { type: typeof PERFORM_REDO };
 type PushStackAction = {
@@ -164,9 +167,7 @@ export const undoRedoReducerFactory = ({
       const diff = diffByApplyingOptions(pushAction.diff, { trackedKeys });
       if (diff) {
         return Object.assign({}, state, {
-          undoStack: ([] as Delta[]).concat(state.undoStack.slice(state.undoStack.length - 50), [
-            diff,
-          ]),
+          undoStack: [...state.undoStack, diff].slice(-MAX_UNDO_STEPS),
           redoStack: [],
         });
       }
