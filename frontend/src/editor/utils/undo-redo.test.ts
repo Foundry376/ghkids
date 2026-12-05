@@ -3,6 +3,7 @@ import { applyMiddleware, createStore, Store } from "redux";
 
 import { Characters, EditorState, World } from "../../types";
 import { advanceGameState, changeActors } from "../actions/stage-actions";
+import { setStageVariableValue, upsertGlobal } from "../actions/world-actions";
 import { WORLDS } from "../constants/constants";
 import rootReducer from "../reducers";
 import InitialState from "../reducers/initial-state";
@@ -15,7 +16,7 @@ import {
   makeStage,
   makeWorld,
 } from "./__tests__/test-fixtures";
-import { redo, undo, undoRedoMiddleware } from "./undo-redo";
+import { redo, undo, undoRedoMiddleware, valueEditKey } from "./undo-redo";
 
 const CHARACTER_ID = "char-1";
 const ACTOR_ID = "actor-1";
@@ -186,5 +187,115 @@ describe("undo-redo", () => {
     store.dispatch(undo());
 
     expect(store.getState().world).to.deep.equal(world);
+  });
+});
+
+describe("undo-redo while typing a value", () => {
+  /** A store with a World variable Score (0), and one undo step that made it. */
+  function makeStoreWithScore() {
+    const store = makeEditorStore();
+    store.dispatch(upsertGlobal(WORLDS.ROOT, "score", { id: "score", name: "Score", value: "0" }));
+    return store;
+  }
+  const typeScore = (store: Store<EditorState>, value: string) =>
+    store.dispatch(upsertGlobal(WORLDS.ROOT, "score", { value }));
+  const score = (store: Store<EditorState>) => store.getState().world.globals.score?.value;
+  const stackSize = (store: Store<EditorState>) => store.getState().undoStack.length;
+  const typeActorVariable = (store: Store<EditorState>, value: string) =>
+    store.dispatch(
+      changeActors(
+        { worldId: WORLDS.ROOT, stageId: STAGE_ID, actorIds: [ACTOR_ID] },
+        { variableValues: { lives: value } },
+      ),
+    );
+  const actorVariable = (store: Store<EditorState>) =>
+    getActor(store.getState().world, ACTOR_ID)?.variableValues.lives;
+
+  it("makes one undo step for every keystroke setting the same value", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "1");
+    typeScore(store, "12");
+    typeScore(store, "1");
+    typeScore(store, "15");
+    expect(stackSize(store)).to.equal(2);
+
+    store.dispatch(undo());
+    expect(score(store)).to.equal("0");
+    store.dispatch(redo());
+    expect(score(store)).to.equal("15");
+  });
+
+  it("folds keystrokes into one step for actor and Level variables too", () => {
+    const store = makeEditorStore();
+    typeActorVariable(store, "1");
+    typeActorVariable(store, "12");
+    const levelValue = (v: string) =>
+      store.dispatch(setStageVariableValue(WORLDS.ROOT, STAGE_ID, "coins", v));
+    levelValue("4");
+    levelValue("45");
+    expect(stackSize(store)).to.equal(2);
+
+    store.dispatch(undo());
+    expect(store.getState().world.stages[STAGE_ID].variableValues?.coins).to.equal(undefined);
+    expect(actorVariable(store)).to.equal("12");
+    store.dispatch(undo());
+    expect(actorVariable(store)).to.equal(undefined);
+  });
+
+  it("starts a new step for a different value", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "3");
+    typeActorVariable(store, "7");
+    typeScore(store, "4");
+    expect(stackSize(store)).to.equal(4);
+  });
+
+  it("starts a new step after anything else happens, such as a step of the game", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "3");
+    tick(store, 1);
+    typeScore(store, "4");
+    expect(stackSize(store)).to.equal(3);
+
+    store.dispatch(undo());
+    expect(score(store)).to.equal("3");
+  });
+
+  it("starts a new step after an undo", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "3");
+    typeScore(store, "4");
+    store.dispatch(undo());
+    expect(score(store)).to.equal("0");
+    typeScore(store, "5");
+    typeScore(store, "6");
+    expect(stackSize(store)).to.equal(2);
+    store.dispatch(undo());
+    expect(score(store)).to.equal("0");
+    store.dispatch(undo());
+    expect(store.getState().world.globals.score).to.equal(undefined);
+  });
+
+  it("leaves no step behind when the value is typed back to what it was", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "05");
+    typeScore(store, "0");
+    expect(stackSize(store)).to.equal(1);
+    typeScore(store, "9");
+    expect(stackSize(store)).to.equal(2);
+    store.dispatch(undo());
+    expect(score(store)).to.equal("0");
+  });
+
+  it("only treats single-value edits as typing", () => {
+    const sel = { worldId: WORLDS.ROOT, stageId: STAGE_ID, actorIds: ["b", "a"] };
+    expect(valueEditKey(upsertGlobal("w", "g", { value: "1" }))).to.equal("global:w:g");
+    expect(valueEditKey(upsertGlobal("w", "g", { name: "Score" }))).to.equal(null);
+    expect(valueEditKey(changeActors(sel, { variableValues: { v: "1" } }))).to.equal(
+      `actors:${WORLDS.ROOT}:${STAGE_ID}:a,b:v`,
+    );
+    expect(valueEditKey(changeActors(sel, { position: { x: 1, y: 1 } }))).to.equal(null);
+    expect(valueEditKey(changeActors(sel, { variableValues: { v: "1", w: "2" } }))).to.equal(null);
+    expect(valueEditKey(advanceGameState(WORLDS.ROOT))).to.equal(null);
   });
 });
