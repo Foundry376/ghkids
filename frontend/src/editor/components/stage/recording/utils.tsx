@@ -17,8 +17,32 @@ import { extentByShiftingExtent } from "../../../utils/recording-helpers";
 import { actorFilledPoints, pointIsInside } from "../../../utils/stage-helpers";
 import WorldOperator from "../../../utils/world-operator";
 
-export function offsetForEditingRule(extent: RuleExtent, world: WorldMinimal) {
+/**
+ * Where to put a rule's main actor in the picture when editing the rule. The
+ * picture shows only the rule's squares, but they sit where the main actor
+ * really is on the level, so the Horizontal and Vertical values shown (and
+ * dragged into conditions and actions) are its real ones. If that actor isn't
+ * on the level, or the rule wouldn't fit around it, center the rule instead.
+ */
+export function offsetForEditingRule(
+  rule: { extent: RuleExtent; mainActorId: string; actors: Record<string, Actor> },
+  world: WorldMinimal,
+) {
+  const { extent } = rule;
   const stage = getCurrentStageForWorld(world);
+
+  const real = stage?.actors[rule.mainActorId];
+  if (real && real.characterId === rule.actors[rule.mainActorId]?.characterId) {
+    const shifted = extentByShiftingExtent(extent, real.position);
+    if (
+      shifted.xmin >= 1 &&
+      shifted.ymin >= 1 &&
+      shifted.xmax <= getStageWidth(stage!) &&
+      shifted.ymax <= getStageHeight(stage!)
+    ) {
+      return { x: real.position.x, y: real.position.y };
+    }
+  }
 
   const ex = extent.xmax - extent.xmin;
   const ey = extent.ymax - extent.ymin;
