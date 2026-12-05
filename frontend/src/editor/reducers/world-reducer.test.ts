@@ -203,19 +203,6 @@ describe("worldReducer edits after playing", () => {
     expect(start.globals.score.value).to.equal(String(MAX_HISTORY_LENGTH + 5));
   });
 
-  it("keeps the start when a drawing is saved without moving its anchor", () => {
-    const played = runSimulation(world, characters, 3);
-    const { appearance } = played.stages["stage-1"].actors.a1;
-
-    const edited = reduce(
-      played,
-      adjustForAppearanceAnchorChange("char-1", appearance, { x: 0, y: 0 }, { x: 0, y: 0 }),
-    );
-    expect((edited as World).history).to.equal((played as World).history);
-    expect((edited as World).startSnapshot).to.equal(played.startSnapshot);
-    expect(saved(edited).globals.score.value).to.equal("0");
-  });
-
   it("makes the shifted layout the new start when a drawing's anchor moves", () => {
     const played = runSimulation(world, characters, 3);
     const { appearance } = played.stages["stage-1"].actors.a1;

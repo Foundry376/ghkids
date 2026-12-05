@@ -165,7 +165,9 @@ const PaintContainer: React.FC = () => {
   // If the anchor square moved, shift every rule and placed actor that uses
   // the open appearance so the artwork stays in exactly the same squares. Both
   // anchors are in the coordinates of the image that was opened, so trimming
-  // empty squares off the saved image doesn't count as a move.
+  // empty squares off the saved image doesn't count as a move. An unmoved
+  // anchor sends nothing: the adjustment is an edit to the game that makes the
+  // current layout the new start, which would break Rewind after a run.
   const adjustForAnchorChange = useCallback(
     (saveData: SaveData) => {
       if (!characterId || !appearanceId || !character) return;
@@ -173,13 +175,10 @@ const PaintContainer: React.FC = () => {
         x: 0,
         y: 0,
       };
+      const nextAnchor = saveData.anchorInOpenedImage;
+      if (prevAnchor.x === nextAnchor.x && prevAnchor.y === nextAnchor.y) return;
       reduxDispatch(
-        adjustForAppearanceAnchorChange(
-          characterId,
-          appearanceId,
-          prevAnchor,
-          saveData.anchorInOpenedImage,
-        ),
+        adjustForAppearanceAnchorChange(characterId, appearanceId, prevAnchor, nextAnchor),
       );
     },
     [characterId, appearanceId, character, reduxDispatch],
