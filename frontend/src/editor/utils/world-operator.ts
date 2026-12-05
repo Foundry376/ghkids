@@ -777,11 +777,13 @@ export default function WorldOperator(
             // Global was deleted - skip this action
             return;
           }
-          global.value = applyVariableOperation(
-            global.value,
-            action.operation,
-            resolveRuleValue(action.value, "=", stageActorForId, ctx) ?? "",
-          );
+          const value = resolveRuleValue(action.value, "=", stageActorForId, ctx) ?? "";
+          // Current Level can only be a level that exists. A door's level of
+          // "None" (stay here) or a deleted level leaves the game where it is.
+          if ("type" in global && global.type === "stage" && !previousWorld.stages[value]) {
+            return;
+          }
+          global.value = applyVariableOperation(global.value, action.operation, value);
         } else if (action.type === "stageVariable") {
           if (!stageVariables[action.stageVariable]) {
             // Stage variable was deleted - skip this action

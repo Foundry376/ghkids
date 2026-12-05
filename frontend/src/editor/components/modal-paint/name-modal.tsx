@@ -1,37 +1,42 @@
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from "reactstrap";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { AUTOFOCUS_TEXT_FIELDS } from "../../../hooks/useFullscreen";
 
 interface NameModalProps {
   isOpen: boolean;
-  proposedName: string;
+  name: string;
   isGenerating: boolean;
+  onChange: (name: string) => void;
   onSave: (name: string) => void;
   onCancel: () => void;
 }
 
 const NameModal: React.FC<NameModalProps> = ({
   isOpen,
-  proposedName,
+  name,
   isGenerating,
+  onChange,
   onSave,
   onCancel,
 }) => {
-  const [name, setName] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  // The last text typed into the field. Any other name (a suggestion) is
+  // selected when it appears so it's easy to type over.
+  const typedName = useRef("");
 
-  useEffect(() => setName(proposedName), [proposedName]);
-
-  // Select the proposed name once it arrives so it's easy to type over
   useEffect(() => {
-    if (isOpen && !isGenerating && AUTOFOCUS_TEXT_FIELDS) {
+    // An empty field (cleared after the last sprite was saved) has no typing.
+    if (!name) typedName.current = "";
+    if (isOpen && name && name !== typedName.current && AUTOFOCUS_TEXT_FIELDS) {
       const id = setTimeout(() => inputRef.current?.select(), 320);
       return () => clearTimeout(id);
     }
-  }, [isOpen, isGenerating]);
+  }, [isOpen, name]);
 
   return (
-    <Modal isOpen={isOpen} toggle={onCancel} zIndex={1060}>
+    // The field takes focus as soon as the dialog opens, so a name can be
+    // typed while the suggestion is still loading.
+    <Modal isOpen={isOpen} toggle={onCancel} zIndex={1060} autoFocus={!AUTOFOCUS_TEXT_FIELDS}>
       <ModalHeader toggle={onCancel}>Name your sprite</ModalHeader>
       <ModalBody>
         <p>What should we call this sprite?</p>
@@ -41,8 +46,11 @@ const NameModal: React.FC<NameModalProps> = ({
           className="form-control"
           placeholder={isGenerating ? "Thinking of a name..." : "Sprite name"}
           value={name}
-          disabled={isGenerating}
-          onChange={(e) => setName(e.target.value)}
+          autoFocus={AUTOFOCUS_TEXT_FIELDS}
+          onChange={(e) => {
+            typedName.current = e.target.value;
+            onChange(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && name.trim()) {
               onSave(name.trim());
@@ -52,12 +60,7 @@ const NameModal: React.FC<NameModalProps> = ({
       </ModalBody>
       <ModalFooter>
         <Button onClick={onCancel}>Back to Painting</Button>
-        <Button
-          color="primary"
-          onClick={() => onSave(name.trim())}
-          disabled={isGenerating || !name.trim()}
-        >
-          {isGenerating && <i className="fa fa-spinner fa-spin" style={{ marginRight: 6 }} />}
+        <Button color="primary" onClick={() => onSave(name.trim())} disabled={!name.trim()}>
           Save
         </Button>
       </ModalFooter>

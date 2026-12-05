@@ -338,7 +338,7 @@ function variableOperationForChange(
 const ABSOLUTE_ACTOR_VARIABLE_IDS: string[] = Object.values(DOOR_VARIABLE_IDS);
 
 function buildActionsFromStageActions(
-  { actorId, beforeWorld, afterWorld }: RecordingState,
+  { actorId, actions, beforeWorld, afterWorld }: RecordingState,
   action: Actions,
   characters: Characters,
 ): RuleAction[] | null {
@@ -351,6 +351,32 @@ function buildActionsFromStageActions(
       if (characters[a.characterId]?.kind === "door") return a;
     }
     return null;
+  };
+
+  // A door to another level takes the actor off this one, and the game would
+  // stay here without it. So also switch to the door's level, which kids can
+  // delete if they're sending something other than the player through. Only
+  // once per rule, and never over a level change the rule already makes.
+  // The rule can run on any door of this kind, so switch to the level of the
+  // door it goes through, not the one in the picture.
+  let changesLevel = (actions ?? []).some(
+    (a) => a.type === "global" && a.global === "selectedStageId",
+  );
+  const levelChangeForDoor = (door: Actor): RuleAction | null => {
+    const character = characters[door.characterId];
+    const destStageId =
+      (character && getVariableValue(door, character, DOOR_VARIABLE_IDS.destinationStage, "=")) ||
+      beforeStage.id;
+    if (changesLevel || destStageId === beforeStage.id || !beforeWorld.stages[destStageId]) {
+      return null;
+    }
+    changesLevel = true;
+    return {
+      type: "global",
+      global: "selectedStageId",
+      operation: "set",
+      value: { actorId: door.id, variableId: DOOR_VARIABLE_IDS.destinationStage },
+    };
   };
 
   switch (action.type) {
@@ -384,9 +410,11 @@ function buildActionsFromStageActions(
             };
             const door = doorActorAtPosition(pos.x!, pos.y!);
             if (door && door.id !== actorId) {
+              const levelChange = levelChangeForDoor(door);
               return [
                 moveAction,
                 { type: "teleport", actorId, doorActorId: door.id },
+                ...(levelChange ? [levelChange] : []),
               ];
             }
             return moveAction;

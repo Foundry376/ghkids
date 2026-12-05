@@ -16,7 +16,7 @@ import {
   makeStage,
   makeWorld,
 } from "./__tests__/test-fixtures";
-import { redo, undo, undoRedoMiddleware, valueEditKey } from "./undo-redo";
+import { MAX_UNDO_STEPS, redo, undo, undoRedoMiddleware, valueEditKey } from "./undo-redo";
 
 const CHARACTER_ID = "char-1";
 const ACTOR_ID = "actor-1";
@@ -131,6 +131,22 @@ describe("undo-redo", () => {
     tick(store, 3);
     store.dispatch(redo());
     expect(positionOf(store)).to.deep.equal({ x: 5, y: 5 });
+  });
+
+  it(`keeps the last ${MAX_UNDO_STEPS} edits`, () => {
+    const store = makeEditorStore();
+    const edits = MAX_UNDO_STEPS + 10;
+    for (let x = 1; x <= edits; x++) {
+      moveActorTo(store, { x, y: 0 });
+    }
+    expect(store.getState().undoStack).to.have.length(MAX_UNDO_STEPS);
+
+    for (let i = 0; i < MAX_UNDO_STEPS; i++) {
+      store.dispatch(undo());
+    }
+    expect(positionOf(store)).to.deep.equal({ x: edits - MAX_UNDO_STEPS, y: 0 });
+    store.dispatch(undo());
+    expect(positionOf(store)).to.deep.equal({ x: edits - MAX_UNDO_STEPS, y: 0 });
   });
 
   it("does not record derived playback state in the undo stack", () => {
