@@ -379,6 +379,9 @@ export const Stage = ({
     return remove;
   };
 
+  // Only what the zoom depends on, so the stage isn't re-measured on every tick.
+  const { tileScale, zoomToFill, zoomToFit } = resolveStageScaleSettings(stage);
+
   useEffect(() => {
     const autofit = () => {
       const _scrollEl = scrollEl.current;
@@ -394,8 +397,10 @@ export const Stage = ({
         return;
       }
 
+      // Measuring at zoom 1 shrinks the stage for a moment, and the browser
+      // pulls the scroll back inside it. Put the view back where it was after.
+      const { scrollLeft, scrollTop } = _scrollEl;
       _el.style.zoom = "1"; // this needs to be here for scaling "up" to work
-      const { tileScale, zoomToFill, zoomToFit } = resolveStageScaleSettings(stage);
       const fit = Math.min(
         _scrollEl.clientWidth / (stageWidth * STAGE_CELL_SIZE),
         _scrollEl.clientHeight / (stageHeight * STAGE_CELL_SIZE),
@@ -406,6 +411,8 @@ export const Stage = ({
       if (fit > tileScale && zoomToFill) best = fit;
       if (fit < tileScale && zoomToFit) best = fit;
       _el.style.zoom = `${best}`;
+      _scrollEl.scrollLeft = scrollLeft;
+      _scrollEl.scrollTop = scrollTop;
       setScale(best);
 
       // Disable centering only on axes that overflow so the stage remains centered
@@ -436,12 +443,7 @@ export const Stage = ({
       window.removeEventListener("resize", autofit);
       document.removeEventListener("fullscreenchange", autofit);
     };
-  }, [
-    stage,
-    stageHeight,
-    stageWidth,
-    recordingCentered,
-  ]);
+  }, [tileScale, zoomToFill, zoomToFit, stageHeight, stageWidth, recordingCentered]);
 
   const dispatch = useDispatch();
   const characters = useEditorSelector((state) => state.characters);
@@ -502,10 +504,14 @@ export const Stage = ({
     };
   };
 
+  // The stage takes the keyboard focus while the game plays and after picking
+  // from the stacked-actor picker. Focusing scrolls a stage that's partly out of
+  // view (a rule picture near the level's edge, or a big level) to show it, which
+  // moves everything under the mouse, so it never scrolls.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (playback.running && el.current) {
-      el.current.focus();
+      el.current.focus({ preventScroll: true });
     }
 
     let offset: Offset = { top: 0, left: 0 };
@@ -531,7 +537,7 @@ export const Stage = ({
 
   const onBlur = () => {
     if (playback.running) {
-      el.current?.focus();
+      el.current?.focus({ preventScroll: true });
     }
   };
 
@@ -939,6 +945,22 @@ export const Stage = ({
             });
           } else if (topActor) {
             dispatch(select(topActor.characterId, selFor([topActor.id])));
+            // While the game is stopped, a plain click on an actor also
+            // waits for the next tick the way a pressed key does, so a kid
+            // can click an actor and then Step Forward to test its click
+            // rule. It replaces any earlier stopped click, so selecting
+            // several actors in turn only queues the last one. The tick
+            // clears it, and so does pressing Play (input from while the game
+            // was stopped is dropped then). Clicks in the recording pictures
+            // are for editing the rule, not game input.
+            if (!recordingExtent) {
+              dispatch(
+                recordInputForGameState(world.id, {
+                  clicks: { [actor.id]: true },
+                  replaceClicks: true,
+                }),
+              );
+            }
           }
         }
         handled = true;
@@ -1191,7 +1213,7 @@ export const Stage = ({
       case TOOLS.POINTER:
       default:
         dispatch(select(actor.characterId, selFor([actor.id])));
-        el.current?.focus();
+        el.current?.focus({ preventScroll: true });
         break;
     }
 
@@ -1270,8 +1292,12 @@ export const Stage = ({
     />
   );
 
+  // The player is the only read-only stage that isn't part of a rule recording.
+  const isPlayerStage = interactionMode === "selectable" && !recordingExtent;
+
   const renderDoorDestinations = () => {
-    if (playback.running) return null;
+    // Arrival boxes are for building: players never see them.
+    if (playback.running || isPlayerStage) return null;
 
     const nodes: React.ReactNode[] = [];
 
@@ -1460,8 +1486,7 @@ export const Stage = ({
   // For solid color backgrounds the overlay is never applied.
   const applyFade = isImageBackground && stage.backgroundFade !== false;
   // The grid is for building: hide it while the game plays, and always in the
-  // player (the only read-only stage that isn't part of a rule recording).
-  const isPlayerStage = interactionMode === "selectable" && !recordingExtent;
+  // player.
   const showGrid = !playback.running && !isPlayerStage;
   const backgroundCSS = [
     showGrid

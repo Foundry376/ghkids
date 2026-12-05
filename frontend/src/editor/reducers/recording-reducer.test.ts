@@ -1,6 +1,6 @@
 import { expect } from "chai";
 
-import { EditorState, RecordingState, RuleCondition, WorldMinimal } from "../../types";
+import { EditorState, RecordingState, Rule, RuleCondition, WorldMinimal } from "../../types";
 import { updateRecordingActions } from "../actions/recording-actions";
 import { changeActors } from "../actions/stage-actions";
 import { setStageVariableValue, upsertGlobal } from "../actions/world-actions";
@@ -238,6 +238,55 @@ describe("recordingReducer", () => {
         entireState,
       );
       expect(next.actions).to.deep.equal([]);
+    });
+  });
+
+  describe("editing a saved rule", () => {
+    // A 3-wide rule recorded on the hero: one square on each side of it.
+    function heroRule(mainActorId: string, xmin: number): Rule {
+      return {
+        type: "rule",
+        id: "rule",
+        name: "Rule",
+        mainActorId,
+        conditions: [],
+        actions: [],
+        extent: { xmin, xmax: 1, ymin: 0, ymax: 0, ignored: {} },
+        actors: {
+          [mainActorId]: makeActor({
+            id: mainActorId,
+            characterId: "hero-char",
+            position: { x: 0, y: 0 },
+          }),
+        },
+      };
+    }
+
+    function editRule(rule: Rule) {
+      const next = recordingReducer(
+        initialState.recording,
+        { type: Types.EDIT_RULE_RECORDING, characterId: "hero-char", rule },
+        entireState,
+      );
+      const actor = getCurrentStageForWorld(next.beforeWorld)!.actors[rule.mainActorId];
+      return { extent: next.extent, position: actor.position };
+    }
+
+    it("puts the rule where its main actor really is, so its Horizontal and Vertical are real", () => {
+      // The hero is at (2,2) on the 10x10 level.
+      expect(editRule(heroRule("hero", -1))).to.deep.equal({
+        position: { x: 2, y: 2 },
+        extent: { xmin: 1, xmax: 3, ymin: 2, ymax: 2, ignored: {} },
+      });
+    });
+
+    it("centers the rule when its main actor isn't on the level", () => {
+      expect(editRule(heroRule("gone", -1)).position).to.deep.equal({ x: 6, y: 5 });
+    });
+
+    it("centers the rule when it wouldn't fit on the level around its main actor", () => {
+      // Two squares left of the hero would be off the left edge.
+      expect(editRule(heroRule("hero", -2)).position).to.deep.equal({ x: 7, y: 5 });
     });
   });
 });

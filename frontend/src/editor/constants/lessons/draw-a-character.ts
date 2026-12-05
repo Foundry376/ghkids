@@ -71,7 +71,7 @@ export const drawACharacterLessonContent: TutorialStepContent[] = [
     pose: ["standing-talking", "standing-pointing", "standing-talking"],
     text: `Nice! The bridge piece is in our library now. Move the mouse over it and drag it up into our game world to add it to our level. You can drag-and-drop pieces around the world to set it up the way you want.`,
     annotation: {
-      selectors: ["[data-tutorial-id=characters] .item:last-child"],
+      selectors: ["[data-tutorial-id=characters] .item:first-child"],
       style: "outline",
     },
   },

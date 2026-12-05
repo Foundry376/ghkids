@@ -7,7 +7,7 @@ import characterZOrderReducer from "./character-z-order-reducer";
 import charactersReducer from "./characters-reducer";
 import InitialState from "./initial-state";
 import recordingReducer from "./recording-reducer";
-import uiReducer from "./ui-reducer";
+import uiReducer, { withSelectionOnCurrentLevel } from "./ui-reducer";
 import worldReducer from "./world-reducer";
 
 const reducerMap = {
@@ -66,5 +66,5 @@ export default function (state: EditorState = InitialState, action: Actions) {
   // apply undo/redo actions
   nextState = undoRedoReducer(nextState, action);
 
-  return nextState;
+  return withSelectionOnCurrentLevel(nextState);
 }
