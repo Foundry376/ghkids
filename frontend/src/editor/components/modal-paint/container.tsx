@@ -218,13 +218,25 @@ const PaintContainer: React.FC = () => {
     reduxDispatch(paintCharacterAppearance(characterId, newAppearanceId));
   }, [characterId, character, appearanceId, reduxDispatch, model, adjustForAnchorChange]);
 
-  const handleClose = useCallback(() => {
-    reduxDispatch(paintCharacterAppearance(null));
-  }, [reduxDispatch]);
-
+  // The text in the "Name your sprite" field. A suggested name only fills it
+  // while it's still empty, so it never replaces what the user typed.
   const [nameModalOpen, setNameModalOpen] = useState(false);
-  const [proposedName, setProposedName] = useState("");
+  const [spriteName, setSpriteName] = useState("");
   const [isGeneratingName, setIsGeneratingName] = useState(false);
+  // Counts suggestion requests, so a reply that comes back after the drawing
+  // was saved or closed can't fill in the name for the next one.
+  const nameRequestId = useRef(0);
+
+  const forgetSpriteName = useCallback(() => {
+    nameRequestId.current++;
+    setSpriteName("");
+    setIsGeneratingName(false);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    forgetSpriteName();
+    reduxDispatch(paintCharacterAppearance(null));
+  }, [reduxDispatch, forgetSpriteName]);
 
   const saveAndClose = useCallback((generatedSpriteName?: string) => {
     if (!characterId || !appearanceId || !character) return;
@@ -237,6 +249,7 @@ const PaintContainer: React.FC = () => {
 
     // Close modal first
     setNameModalOpen(false);
+    forgetSpriteName();
     reduxDispatch(paintCharacterAppearance(null));
 
     // Update character data after small delay
@@ -253,7 +266,7 @@ const PaintContainer: React.FC = () => {
         }),
       );
     }, 10);
-  }, [characterId, appearanceId, character, reduxDispatch, model, adjustForAnchorChange]);
+  }, [characterId, appearanceId, character, reduxDispatch, model, adjustForAnchorChange, forgetSpriteName]);
 
   // Unnamed sprites are named by the user before saving, with an AI proposal
   // prefilled from the artwork and (if it was drawn with AI) the user's prompt.
@@ -271,11 +284,15 @@ const PaintContainer: React.FC = () => {
       return;
     }
 
-    const { spriteName, aiPrompt } = model.getState();
-    setProposedName("");
-    setIsGeneratingName(true);
     setNameModalOpen(true);
+    // Coming back from "Back to Painting" keeps whatever is in the field.
+    if (spriteName) return;
 
+    const { spriteName: aiSpriteName, aiPrompt } = model.getState();
+    const requestId = ++nameRequestId.current;
+    setIsGeneratingName(true);
+
+    let suggestion = aiSpriteName;
     try {
       const resp = await makeRequest<{ name?: string }>("/generate-sprite-name", {
         method: "POST",
@@ -283,14 +300,15 @@ const PaintContainer: React.FC = () => {
           ? { prompt: aiPrompt }
           : { imageData: saveData.imageDataURL },
       });
-      setProposedName((resp?.name || spriteName).toLowerCase());
+      suggestion = resp?.name || aiSpriteName;
     } catch (err) {
       console.error("Failed to auto-generate sprite name:", err);
-      setProposedName(spriteName.toLowerCase());
-    } finally {
+    }
+    if (requestId === nameRequestId.current) {
+      setSpriteName((name) => name || suggestion.toLowerCase());
       setIsGeneratingName(false);
     }
-  }, [characterId, appearanceId, character, model, saveAndClose]);
+  }, [characterId, appearanceId, character, model, saveAndClose, spriteName]);
 
   const handleChooseFile = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -592,8 +610,9 @@ const PaintContainer: React.FC = () => {
       />
       <NameModal
         isOpen={nameModalOpen}
-        proposedName={proposedName}
+        name={spriteName}
         isGenerating={isGeneratingName}
+        onChange={setSpriteName}
         onSave={(name) => saveAndClose(name)}
         onCancel={() => setNameModalOpen(false)}
       />
