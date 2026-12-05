@@ -1,6 +1,10 @@
 import { expect } from "chai";
 import { Actor, Character, Rule, RuleTreeFlowItem, RuleTreeItem } from "../../types";
-import { characterIdsFrontFirst, cloneCharacter } from "./character-helpers";
+import {
+  characterIdsFrontFirst,
+  cloneCharacter,
+  highlightedAppearanceId,
+} from "./character-helpers";
 import { sortActorIdsByTickOrder } from "./stage-helpers";
 
 const extent = { xmin: 0, xmax: 1, ymin: 0, ymax: 0, ignored: {} };
@@ -118,6 +122,31 @@ describe("cloneCharacter", () => {
     expect(originalRule.name).to.equal("Roll past the peg");
     expect(originalRule.actors.a1.characterId).to.equal("ball");
     expect(original.id).to.equal("ball");
+  });
+});
+
+describe("highlightedAppearanceId", () => {
+  const spritesheet = {
+    appearances: { hole: ["a"], up: ["b"], dizzy: ["c"] },
+    appearanceNames: { hole: "Hole", up: "Up", dizzy: "Dizzy" },
+  };
+
+  it("prefers the appearance clicked in the panel over the selected actor's", () => {
+    expect(highlightedAppearanceId(spritesheet, "dizzy", "up")).to.equal("dizzy");
+  });
+
+  it("uses the appearance clicked in the panel when no actor is selected", () => {
+    expect(highlightedAppearanceId(spritesheet, "up", null)).to.equal("up");
+  });
+
+  it("falls back to the selected actor's appearance", () => {
+    expect(highlightedAppearanceId(spritesheet, null, "up")).to.equal("up");
+  });
+
+  it("skips ids the character doesn't have", () => {
+    expect(highlightedAppearanceId(spritesheet, "deleted", "up")).to.equal("up");
+    expect(highlightedAppearanceId(spritesheet, "deleted", "other")).to.equal(null);
+    expect(highlightedAppearanceId(spritesheet, null, null)).to.equal(null);
   });
 });
 

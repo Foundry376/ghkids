@@ -1,8 +1,7 @@
 import { Button, ButtonDropdown, DropdownItem, DropdownMenu, DropdownToggle } from "reactstrap";
 import classNames from "classnames";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-
 
 import { MODALS, STAGE_CELL_SIZE, TOOLS } from "../constants/constants";
 
@@ -33,6 +32,7 @@ import {
   characterIdsFrontFirst,
   cloneCharacter,
   defaultAppearanceId,
+  highlightedAppearanceId,
 } from "../utils/character-helpers";
 import { getSelectedActors } from "../utils/selectors";
 import { spriteDragOffsetForTileGrab } from "../utils/stage-helpers";
@@ -48,6 +48,7 @@ interface LibraryItemProps {
   selected?: boolean;
   outlined?: boolean;
   onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
+  onClickCapture?: () => void;
   onDoubleClick?: () => void;
   dragType?: string;
   appearance?: string;
@@ -61,6 +62,7 @@ const LibraryItem: React.FC<LibraryItemProps> = ({
   selected,
   outlined,
   onClick,
+  onClickCapture,
   onDoubleClick,
   dragType,
   appearance,
@@ -120,6 +122,7 @@ const LibraryItem: React.FC<LibraryItemProps> = ({
       onFocus={containerProps.onFocus}
       onBlur={containerProps.onBlur}
       onClick={onClick}
+      onClickCapture={onClickCapture}
       onDoubleClick={onDoubleClick}
     >
       <Sprite
@@ -152,6 +155,19 @@ export const Library: React.FC = () => {
     const actor = getSelectedActors(s)[0];
     return actor?.characterId === s.ui.selectedCharacterId ? actor.appearance : null;
   });
+
+  // The appearance clicked in the Appearances panel. It's highlighted, and "+"
+  // copies it, until a different character or actor is selected. Clicking the
+  // already-selected actor again makes a new selection object with the same
+  // actors, so the reset is keyed on which actors are selected.
+  const [pickedAppearanceId, setPickedAppearanceId] = useState<string | null>(null);
+  const { selectedActors } = ui;
+  const selectedActorsKey = selectedActors
+    ? `${selectedActors.worldId}:${selectedActors.stageId}:${selectedActors.actorIds.join(",")}`
+    : "";
+  useEffect(() => {
+    setPickedAppearanceId(null);
+  }, [ui.selectedCharacterId, selectedActorsKey]);
 
   const [characterDropdownOpen, setCharacterDropdownOpen] = useState(false);
 
@@ -199,6 +215,17 @@ export const Library: React.FC = () => {
       }
     },
     [ui.selectedToolId, dispatch],
+  );
+
+  // Runs in the capture phase so clicking an appearance's name (which starts
+  // renaming it and stops the click there) picks that appearance too.
+  const onPickAppearance = useCallback(
+    (appearanceId: string) => {
+      if (ui.selectedToolId === TOOLS.POINTER) {
+        setPickedAppearanceId(appearanceId);
+      }
+    },
+    [ui.selectedToolId],
   );
 
   const onClickCharactersBackground = (event: React.MouseEvent<unknown>) => {
@@ -270,6 +297,12 @@ export const Library: React.FC = () => {
       return <div className="empty">Select an actor in your library to view it's appearances.</div>;
     }
 
+    const highlightedId = highlightedAppearanceId(
+      character.spritesheet,
+      pickedAppearanceId,
+      selectedActorAppearanceId,
+    );
+
     return (
       <div className="item-grid" onClick={onClickAppearancesBackground}>
         {Object.keys(character.spritesheet.appearances).map((appearanceId) => (
@@ -279,9 +312,10 @@ export const Library: React.FC = () => {
             appearance={appearanceId}
             dragType="appearance"
             label={character.spritesheet.appearanceNames[appearanceId]}
-            selected={appearanceId === selectedActorAppearanceId}
+            selected={appearanceId === highlightedId}
             labelEditable={ui.selectedToolId === TOOLS.POINTER}
             onDoubleClick={() => dispatch(paintCharacterAppearance(character.id, appearanceId))}
+            onClickCapture={() => onPickAppearance(appearanceId)}
             onClick={(event) => onClickAppearance(event, character.id, appearanceId)}
             onChangeLabel={(value) =>
               dispatch(changeCharacterAppearanceName(character.id, appearanceId, value))
@@ -315,18 +349,21 @@ export const Library: React.FC = () => {
     const character = ui.selectedCharacterId ? characters[ui.selectedCharacterId] : null;
     if (!character) return;
 
-    // Start from the appearance the selected actor is showing, so the next frame
-    // of an animation begins as a copy of the frame before it.
+    // Start from the highlighted appearance (the one clicked in the panel, or
+    // the one the selected actor is showing), so the next frame of an animation
+    // begins as a copy of the frame before it.
     const { spritesheet } = character;
-    const appearance =
-      (selectedActorAppearanceId && spritesheet.appearances[selectedActorAppearanceId]) ||
-      spritesheet.appearances[defaultAppearanceId(spritesheet)];
+    const sourceId =
+      highlightedAppearanceId(spritesheet, pickedAppearanceId, selectedActorAppearanceId) ||
+      defaultAppearanceId(spritesheet);
+    const appearance = spritesheet.appearances[sourceId];
 
     const newAppearanceId = makeId("appearance");
     const newAppearanceData = appearance ? appearance[0] : null;
     dispatch(createCharacterAppearance(character.id, newAppearanceId, newAppearanceData));
     dispatch(paintCharacterAppearance(character.id, newAppearanceId));
-  }, [ui.selectedCharacterId, characters, selectedActorAppearanceId, dispatch]);
+    setPickedAppearanceId(newAppearanceId);
+  }, [ui.selectedCharacterId, characters, pickedAppearanceId, selectedActorAppearanceId, dispatch]);
 
   const toggleCharacterDropdown = useCallback(() => {
     setCharacterDropdownOpen(!characterDropdownOpen);
@@ -337,14 +374,8 @@ export const Library: React.FC = () => {
       <div className="panel library" data-tutorial-id="characters">
         <div className="header">
           <h2>Library</h2>
-          <ButtonDropdown
-            size="sm"
-            isOpen={characterDropdownOpen}
-            toggle={toggleCharacterDropdown}
-          >
-            <DropdownToggle caret>
-              More
-            </DropdownToggle>
+          <ButtonDropdown size="sm" isOpen={characterDropdownOpen} toggle={toggleCharacterDropdown}>
+            <DropdownToggle caret>More</DropdownToggle>
             <DropdownMenu right>
               <DropdownItem onClick={onExploreCharacters}>Explore Characters...</DropdownItem>
               <DropdownItem onClick={onCreateDoor}>Add Door</DropdownItem>
@@ -352,11 +383,7 @@ export const Library: React.FC = () => {
               <DropdownItem onClick={onSetCharacterOrder}>Set Character Order...</DropdownItem>
             </DropdownMenu>
           </ButtonDropdown>
-          <Button
-            size="sm"
-            data-tutorial-id="characters-add-button"
-            onClick={onCreateCharacter}
-          >
+          <Button size="sm" data-tutorial-id="characters-add-button" onClick={onCreateCharacter}>
             <i className="fa fa-plus" />
           </Button>
         </div>
