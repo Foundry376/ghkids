@@ -5,6 +5,7 @@ import { useDispatch } from "react-redux";
 import * as actions from "../actions/ui-actions";
 import { MODALS, WORLDS } from "../constants/constants";
 import { useEditorSelector } from "../../hooks/redux";
+import { useStageBackgroundImages } from "../../hooks/useStageBackgroundImages";
 import { forgivingPress } from "../utils/pointer";
 import { getCurrentStage, getStagesList } from "../utils/selectors";
 import { getStageScreenshot } from "../utils/stage-helpers";
@@ -27,6 +28,7 @@ export const StageSwitcher = () => {
   const stage = useEditorSelector(getCurrentStage);
   const stages = useEditorSelector(getStagesList);
   const [open, setOpen] = useState(false);
+  useStageBackgroundImages();
 
   if (!stage) {
     return null;

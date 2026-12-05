@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useDispatch } from "react-redux";
 
 import { useEditorSelector } from "../../../hooks/redux";
+import { useStageBackgroundImages } from "../../../hooks/useStageBackgroundImages";
 import { createStage, deleteStageId, updateStageSettings } from "../../actions/stage-actions";
 import { dismissModal, selectStageId } from "../../actions/ui-actions";
 import { MODALS, WORLDS } from "../../constants/constants";
@@ -16,6 +17,7 @@ export const StagesContainer = () => {
   const stage = useEditorSelector(getCurrentStage);
   const stagesArray = useEditorSelector(getStagesList);
   const open = useEditorSelector((state) => state.ui.modal.openId === MODALS.STAGES);
+  useStageBackgroundImages();
 
   const _scrollToSelectedStage = () => {
     const el = listEl.current;
