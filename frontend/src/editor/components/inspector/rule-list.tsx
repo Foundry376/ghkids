@@ -304,8 +304,7 @@ export const RuleList = ({
       onDragLeave={_onDragLeave}
       onDrop={_onDrop}
       onClick={_onListClick}
-      onFocus={containerProps.onFocus}
-      onBlur={containerProps.onBlur}
+      onPointerDownCapture={containerProps.onPointerDownCapture}
     >
       {items}
     </ul>
