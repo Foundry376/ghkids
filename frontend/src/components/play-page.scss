@@ -401,6 +401,15 @@ $play-tint: #5bc0de;
     }
   }
 
+  // How much of the description's length limit is used, under its box.
+  &__edit-info-count {
+    width: min(420px, 80vw);
+    margin-top: 2px;
+    font-size: 0.8rem;
+    text-align: right;
+    color: rgba(255, 255, 255, 0.6);
+  }
+
   // Lines up with the text boxes above it, which the rule above sizes.
   &__edit-info-allow-copies {
     display: flex;
