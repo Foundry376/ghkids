@@ -448,8 +448,7 @@ export const VariableGridItem = ({
       onDragOver={_onDragOver}
       onDragLeave={_onDragLeave}
       onDrop={_onDrop}
-      onFocus={containerProps.onFocus}
-      onBlur={containerProps.onBlur}
+      onPointerDownCapture={containerProps.onPointerDownCapture}
     >
       <TapToEditLabel
         className="name"
