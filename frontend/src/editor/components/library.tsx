@@ -3,7 +3,6 @@ import classNames from "classnames";
 import React, { useCallback, useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 
-
 import { MODALS, STAGE_CELL_SIZE, TOOLS } from "../constants/constants";
 
 import {
@@ -30,6 +29,7 @@ import { Character } from "../../types";
 import { useDraggableContainer } from "../../hooks/useDraggableContainer";
 import { useEditorSelector } from "../../hooks/redux";
 import {
+  characterIdsFrontFirst,
   cloneCharacter,
   defaultAppearanceId,
   highlightedAppearanceId,
@@ -273,10 +273,7 @@ export const Library: React.FC = () => {
   const renderCharactersPanel = () => {
     return (
       <div className="item-grid" onClick={onClickCharactersBackground}>
-        {(characterZOrder.length > 0
-          ? characterZOrder.filter((id) => characters[id])
-          : Object.keys(characters)
-        ).map((id) => (
+        {characterIdsFrontFirst(characters, characterZOrder).map((id) => (
           <LibraryItem
             key={id}
             dragType="sprite"
@@ -377,14 +374,8 @@ export const Library: React.FC = () => {
       <div className="panel library" data-tutorial-id="characters">
         <div className="header">
           <h2>Library</h2>
-          <ButtonDropdown
-            size="sm"
-            isOpen={characterDropdownOpen}
-            toggle={toggleCharacterDropdown}
-          >
-            <DropdownToggle caret>
-              More
-            </DropdownToggle>
+          <ButtonDropdown size="sm" isOpen={characterDropdownOpen} toggle={toggleCharacterDropdown}>
+            <DropdownToggle caret>More</DropdownToggle>
             <DropdownMenu right>
               <DropdownItem onClick={onExploreCharacters}>Explore Characters...</DropdownItem>
               <DropdownItem onClick={onCreateDoor}>Add Door</DropdownItem>
@@ -392,11 +383,7 @@ export const Library: React.FC = () => {
               <DropdownItem onClick={onSetCharacterOrder}>Set Character Order...</DropdownItem>
             </DropdownMenu>
           </ButtonDropdown>
-          <Button
-            size="sm"
-            data-tutorial-id="characters-add-button"
-            onClick={onCreateCharacter}
-          >
+          <Button size="sm" data-tutorial-id="characters-add-button" onClick={onCreateCharacter}>
             <i className="fa fa-plus" />
           </Button>
         </div>

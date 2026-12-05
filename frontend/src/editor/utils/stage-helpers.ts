@@ -798,27 +798,42 @@ function cssURLToURL(cssUrl: string) {
   return null;
 }
 
+const bgImageLoadListeners = new Set<() => void>();
+
+/**
+ * Level thumbnails are drawn when their component renders, so one drawn before
+ * its background image finished loading stays without it. Subscribe here to
+ * redraw them when a background image arrives. Returns an unsubscribe function.
+ */
+export function onStageBackgroundImageLoaded(callback: () => void) {
+  bgImageLoadListeners.add(callback);
+  return () => {
+    bgImageLoadListeners.delete(callback);
+  };
+}
+
+function loadBackgroundImage(url: string) {
+  const background = new Image() as HTMLImageElementLoaded;
+  background.crossOrigin = "anonymous";
+  background._codakoloaded = false;
+  background.onload = () => {
+    background._codakoloaded = true;
+    bgImageLoadListeners.forEach((callback) => callback());
+  };
+  background.onerror = (e) => {
+    console.error(`Failed to load image: ${background.src}: ${e}`);
+  };
+  background.src = url;
+  return background;
+}
+
 export function prepareCrossoriginImages(stages: Stage[]) {
   const next: { [url: string]: HTMLImageElementLoaded } = {};
 
   for (const stage of stages) {
     const url = cssURLToURL(getStageBackground(stage));
     if (!url) continue;
-
-    next[url] = bgImages[url];
-    if (!next[url]) {
-      const background = new Image() as HTMLImageElementLoaded;
-      background.crossOrigin = "anonymous";
-      background._codakoloaded = false;
-      background.onload = () => {
-        background._codakoloaded = true;
-      };
-      background.onerror = (e) => {
-        console.error(`Failed to load image: ${background.src}: ${e}`);
-      };
-      background.src = url;
-      next[url] = background;
-    }
+    next[url] = bgImages[url] || loadBackgroundImage(url);
   }
   bgImages = next;
 }
@@ -914,8 +929,17 @@ export function getStageScreenshot(stage: Stage, { size }: { size: number }) {
   const background = getStageBackground(stage);
   const backgroundUrl = cssURLToURL(background);
   if (backgroundUrl) {
+    // The thumbnail is a JPEG, so anything left transparent turns black. Fill
+    // with grey in case the image is still loading or can't load.
+    context.fillStyle = "#ccc";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    // A background that was just picked may not be loading yet (the
+    // StageImagesLoader effect runs after this render), so start it here.
+    if (!bgImages[backgroundUrl]) {
+      bgImages[backgroundUrl] = loadBackgroundImage(backgroundUrl);
+    }
     const backgroundImage = bgImages[backgroundUrl];
-    if (backgroundImage && backgroundImage._codakoloaded) {
+    if (backgroundImage._codakoloaded) {
       context.drawImage(backgroundImage, 0, 0, canvas.width, canvas.height);
     }
   } else {
