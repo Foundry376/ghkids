@@ -488,8 +488,8 @@ describe("world-operator integration", () => {
         ),
       }),
     });
-    const droppedAfterClicking = (clickedId: string) => {
-      const result = runSimulation(world, characters, 1, [makeInput({ clicks: [clickedId] })]);
+    const droppedAfterClicking = (...clickedIds: string[]) => {
+      const result = runSimulation(world, characters, 1, [makeInput({ clicks: clickedIds })]);
       const actors = result.stages["stage-1"].actors;
       return slotIds.filter((id) => actors[id].appearance === "dropped");
     };
@@ -500,6 +500,69 @@ describe("world-operator integration", () => {
 
     it("fires only for another copy when that copy is clicked", () => {
       expect(droppedAfterClicking("actor:slot-c")).to.deep.equal(["actor:slot-c"]);
+    });
+
+    it("fires for every copy clicked since the last tick, not just the first", () => {
+      expect(droppedAfterClicking("actor:slot-c", "actor:slot-a")).to.deep.equal([
+        "actor:slot-a",
+        "actor:slot-c",
+      ]);
+    });
+
+    it("fires once for a copy clicked twice since the last tick", () => {
+      // Clicks are kept per actor, so a second click on the same copy is the
+      // same click.
+      const result = runSimulation(world, characters, 2, [
+        makeInput({ clicks: ["actor:slot-a", "actor:slot-a"] }),
+        makeInput(),
+      ]);
+      expect(result.stages["stage-1"].actors["actor:slot-a"].appearance).to.equal("dropped");
+      expect(result.history).to.have.length(1);
+    });
+
+    it("leaves out only the clicked copies when checking Clicked Actor is not this one", () => {
+      const notMe = makeRule({
+        ...dropOnClick,
+        id: "not-me",
+        conditions: [{ ...dropOnClick.conditions[0], comparator: "!=" }],
+      });
+      const result = runSimulation(world, { slot: { ...characters.slot, rules: [notMe] } }, 1, [
+        makeInput({ clicks: ["actor:slot-a", "actor:slot-c"] }),
+      ]);
+      const actors = result.stages["stage-1"].actors;
+      expect(slotIds.filter((id) => actors[id].appearance === "dropped")).to.deep.equal([
+        recordedId,
+      ]);
+    });
+
+    it("lets each clicked copy see itself as Clicked Actor while its rules run", () => {
+      const rememberClicked = makeRule({
+        ...dropOnClick,
+        id: "remember-clicked",
+        actions: [
+          {
+            type: "variable",
+            actorId: recordedId,
+            variable: "picked",
+            operation: "set",
+            value: { globalId: "click" },
+          },
+        ],
+      });
+      const slot = {
+        ...characters.slot,
+        rules: [rememberClicked],
+        variables: { picked: { id: "picked", name: "picked", defaultValue: "" } },
+      };
+      const result = runSimulation(world, { slot }, 1, [
+        makeInput({ clicks: ["actor:slot-c", "actor:slot-a"] }),
+      ]);
+      const actors = result.stages["stage-1"].actors;
+      expect(actors["actor:slot-a"].variableValues.picked).to.equal("actor:slot-a");
+      expect(actors["actor:slot-c"].variableValues.picked).to.equal("actor:slot-c");
+      expect(actors[recordedId].variableValues.picked).to.equal(undefined);
+      // Afterwards the global names the first actor clicked, as it did before.
+      expect(result.globals.click.value).to.equal("actor:slot-c");
     });
 
     it("can still check that the clicked actor is not this one", () => {
@@ -601,6 +664,13 @@ describe("world-operator integration", () => {
           }),
         },
       }),
+    });
+
+    it("matches an actor id stored in a variable when another actor was clicked first", () => {
+      const result = runSimulation(world, characters, 1, [
+        makeInput({ clicks: ["actor:elsewhere", "actor:bunny-2"] }),
+      ]);
+      expect(result.stages["stage-1"].actors["actor:bunny-2"].appearance).to.equal("hopped");
     });
 
     it("matches Clicked Actor against an actor id stored in a variable", () => {

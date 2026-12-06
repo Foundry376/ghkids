@@ -194,6 +194,18 @@ export default function WorldOperator(
         const pressed = key !== null && input.keys[canonicalKey(key)] === true;
         return condition.comparator === "=" ? pressed : !pressed;
       }
+
+      // Clicked Actor holds one actor, but a kid can click several between
+      // two ticks. Equality means "was this actor clicked?", so every clicked
+      // actor's "Clicked Actor = this" rule fires, not just the first one's.
+      const clickOnLeft = "globalId" in condition.left && condition.left.globalId === "click";
+      const clickOnRight = "globalId" in condition.right && condition.right.globalId === "click";
+
+      if (clickOnLeft !== clickOnRight) {
+        const actorId = clickOnLeft ? right : left;
+        const clicked = actorId !== null && input.clicks[actorId] === true;
+        return condition.comparator === "=" ? clicked : !clicked;
+      }
     }
     return comparatorMatches(condition.comparator, left, right);
   }
@@ -239,7 +251,8 @@ export default function WorldOperator(
           ("actorId" in a.right && a.right.actorId === ruleActor.id)),
     );
 
-    for (const { left, right, comparator } of rconditions) {
+    for (const condition of rconditions) {
+      const { left, right, comparator } = condition;
       if (("actorId" in left || "actorId" in right) && stageActorsForId === "avoiding-recursion") {
         continue;
       }
@@ -263,7 +276,7 @@ export default function WorldOperator(
       let found = false;
       for (const leftOpt of leftValue) {
         for (const rightOpt of rightValue) {
-          if (comparatorMatches(comparator, leftOpt[0], rightOpt[0])) {
+          if (conditionMatches(condition, leftOpt[0], rightOpt[0])) {
             found = true;
           }
         }
@@ -1081,7 +1094,8 @@ export default function WorldOperator(
     // mutable things
     globals = deepClone(previousWorld.globals);
     globals.keypress = { ...globals.keypress, value: Object.keys(input.keys).join(",") };
-    globals.click = { ...globals.click, value: Object.keys(input.clicks)[0] };
+    const clickedIds = Object.keys(input.clicks);
+    globals.click = { ...globals.click, value: clickedIds[0] };
     stageVariables = deepClone(previousWorld.stageVariables);
     stageVariableValues = deepClone(stage.variableValues);
     ctx = { globals, characters, stageVariables, stage: { variableValues: stageVariableValues } };
@@ -1102,7 +1116,17 @@ export default function WorldOperator(
       if (!actor) {
         continue; // deleted by another actor's rule this tick
       }
+      // Clicked Actor can only name one of several actors clicked since the
+      // last tick. While a clicked actor's rules run it names that actor, so
+      // a click rule that puts Clicked Actor somewhere stores the actor that
+      // was clicked. Every other actor sees the first one clicked.
+      if (clickedIds.length > 1) {
+        globals.click.value = input.clicks[id] ? id : clickedIds[0];
+      }
       ActorOperator(actor).tickAllRules();
+    }
+    if (clickedIds.length > 1) {
+      globals.click.value = clickedIds[0];
     }
 
     const evaluatedSomeRule = Object.values(evaluatedRuleDetails).some((actorRuleDetails) =>
