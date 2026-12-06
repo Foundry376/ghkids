@@ -673,6 +673,53 @@ describe("world-operator integration", () => {
       expect(result.stages["stage-1"].actors["actor:bunny-2"].appearance).to.equal("hopped");
     });
 
+    it("gives the rule's actions the clicked actor its condition matched", () => {
+      // A bunny that wasn't clicked itself, watching another actor.
+      const rememberTarget = makeRule({
+        ...hopWhenTargetClicked,
+        id: "remember-target",
+        actions: [
+          {
+            type: "variable",
+            actorId: recordedId,
+            variable: "seen",
+            operation: "set",
+            value: { globalId: "click" },
+          },
+        ],
+      });
+      const bunny = {
+        ...characters.bunny,
+        rules: [rememberTarget],
+        variables: {
+          ...characters.bunny.variables,
+          seen: { id: "seen", name: "seen", defaultValue: "" },
+        },
+      };
+      const watcher = makeActor({
+        id: "actor:watcher",
+        characterId: "bunny",
+        position: { x: 4, y: 5 },
+        variableValues: { target: "actor:carrot" },
+      });
+      const watching = makeWorld({
+        stage: makeStage({ id: "stage-1", actors: { [watcher.id]: watcher } }),
+      });
+      const result = runSimulation(watching, { bunny }, 1, [
+        makeInput({ clicks: ["actor:elsewhere", "actor:carrot"] }),
+      ]);
+      expect(result.stages["stage-1"].actors[watcher.id].variableValues.seen).to.equal(
+        "actor:carrot",
+      );
+      const details = result.evaluatedRuleDetails[watcher.id]["remember-target"];
+      expect(details.conditions[0]).to.include({
+        passed: true,
+        leftValue: "actor:carrot",
+        rightValue: "actor:carrot",
+      });
+      expect(result.globals.click.value).to.equal("actor:elsewhere");
+    });
+
     it("matches Clicked Actor against an actor id stored in a variable", () => {
       const result = runSimulation(world, characters, 1, [
         makeInput({ clicks: ["actor:bunny-2"] }),

@@ -181,6 +181,20 @@ export default function WorldOperator(
   // through ctx without rebuilding it.
   let ctx: RuleValueContext;
 
+  /**
+   * For a condition comparing Clicked Actor with an actor (= or !=), which
+   * side Clicked Actor is on. Clicked Actor holds one actor, but a kid can
+   * click several between two ticks, so these compare against all of them.
+   */
+  function clickSideOf(condition: RuleCondition): "left" | "right" | null {
+    if (condition.comparator !== "=" && condition.comparator !== "!=") {
+      return null;
+    }
+    const onLeft = "globalId" in condition.left && condition.left.globalId === "click";
+    const onRight = "globalId" in condition.right && condition.right.globalId === "click";
+    return onLeft === onRight ? null : onLeft ? "left" : "right";
+  }
+
   function conditionMatches(condition: RuleCondition, left: string | null, right: string | null) {
     if (condition.comparator === "=" || condition.comparator === "!=") {
       // The global is comma-joined for display, but equality means membership
@@ -195,14 +209,11 @@ export default function WorldOperator(
         return condition.comparator === "=" ? pressed : !pressed;
       }
 
-      // Clicked Actor holds one actor, but a kid can click several between
-      // two ticks. Equality means "was this actor clicked?", so every clicked
-      // actor's "Clicked Actor = this" rule fires, not just the first one's.
-      const clickOnLeft = "globalId" in condition.left && condition.left.globalId === "click";
-      const clickOnRight = "globalId" in condition.right && condition.right.globalId === "click";
-
-      if (clickOnLeft !== clickOnRight) {
-        const actorId = clickOnLeft ? right : left;
+      // Equality means "was this actor clicked?", so every clicked actor's
+      // "Clicked Actor = this" rule fires, not just the first one's.
+      const clickSide = clickSideOf(condition);
+      if (clickSide) {
+        const actorId = clickSide === "left" ? right : left;
         const clicked = actorId !== null && input.clicks[actorId] === true;
         return condition.comparator === "=" ? clicked : !clicked;
       }
@@ -440,7 +451,17 @@ export default function WorldOperator(
       // Actual rule evaluation
       const result = checkRuleScenario(rule);
       if (result.passed && result.stageActorForId) {
+        // When several actors were clicked, the rule's actions see the one
+        // its "Clicked Actor = ..." condition matched in Clicked Actor.
+        const clickValue = globals.click.value;
+        const matchedClick = result.clickedActorId;
+        if (matchedClick && matchedClick !== clickValue) {
+          globals.click.value = matchedClick;
+        }
         applyRule(rule, { stageActorForId: result.stageActorForId, createActorIds: true });
+        if (matchedClick && matchedClick !== clickValue) {
+          globals.click.value = clickValue;
+        }
       }
       return { details: result.details, stop: result.details.passed };
     }
@@ -461,6 +482,8 @@ export default function WorldOperator(
     type CheckRuleScenarioResult = {
       passed: boolean;
       stageActorForId: { [ruleActorId: string]: Actor } | null;
+      /** The clicked actor a passing "Clicked Actor = ..." condition matched. */
+      clickedActorId?: string | null;
       details: EvaluatedRuleDetails;
     };
 
@@ -488,6 +511,7 @@ export default function WorldOperator(
       // Initialize details tracking
       const squares: EvaluatedSquare[] = [];
       const conditions: EvaluatedCondition[] = [];
+      let clickedActorId: string | null = null;
       let failedAt: EvaluatedRuleDetails["failedAt"] | undefined;
 
       const makeFailResult = (
@@ -686,11 +710,17 @@ export default function WorldOperator(
             ctx,
           );
           const passed = conditionMatches(condition, left, right);
+          // A passing "Clicked Actor = X" matched X, which may not be the
+          // actor the global names when several were clicked: show X.
+          const clickSide = condition.comparator === "=" && passed && clickSideOf(condition);
+          if (clickSide) {
+            clickedActorId = clickSide === "left" ? right : left;
+          }
           conditions.push({
             conditionKey: condition.key,
             passed,
-            leftValue: left,
-            rightValue: right,
+            leftValue: clickSide === "left" ? clickedActorId : left,
+            rightValue: clickSide === "right" ? clickedActorId : right,
           });
           if (!passed && !failedAt) {
             failedAt = "condition-failed";
@@ -706,6 +736,7 @@ export default function WorldOperator(
       return {
         passed: true,
         stageActorForId: stageActorsForRuleActorIds,
+        clickedActorId,
         details: {
           passed: true,
           squares,
