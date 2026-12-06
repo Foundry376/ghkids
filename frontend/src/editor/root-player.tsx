@@ -18,6 +18,8 @@ interface RootPlayerProps {
   immersive?: boolean;
   /** Changing this starts the game over from the saved world. */
   session?: number;
+  /** Shows a Restart button beside the play controls. */
+  onRestart?: () => void;
 }
 
 export const RootPlayer = ({
@@ -25,6 +27,7 @@ export const RootPlayer = ({
   editorStoreRef,
   immersive,
   session = 0,
+  onRestart,
 }: RootPlayerProps) => {
   const editorStore = useMemo(() => {
     const migrated = applyDataMigrations(gameWorld);
@@ -56,7 +59,7 @@ export const RootPlayer = ({
   return (
     <Provider store={editorStore}>
       <div className={`stage-container ${immersive ? "stage-container--immersive" : ""}`}>
-        <StageContainer readonly immersive={immersive} />
+        <StageContainer readonly immersive={immersive} onRestart={onRestart} />
       </div>
     </Provider>
   );
