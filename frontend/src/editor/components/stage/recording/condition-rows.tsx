@@ -109,6 +109,9 @@ export const FreeformConditionRow = ({
       const currentStage = world.stages[world.globals.selectedStageId.value];
       return { type: "background", stageName: currentStage?.name ?? "" };
     }
+    if (stageVarType === "actor") {
+      return { type: "actor" };
+    }
 
     const globalType = globals.map((g) => (g && `type` in g ? g.type : null)).filter(Boolean)[0];
     if (globalType) {

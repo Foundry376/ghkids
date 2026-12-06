@@ -65,7 +65,6 @@ describe("data-migrations", () => {
               value: "",
               type: "stage",
             },
-            cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
           },
           input: { keys: {}, clicks: {} },
           evaluatedRuleDetails: {},
@@ -113,7 +112,6 @@ describe("data-migrations", () => {
                 value: "",
                 type: "stage",
               },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -163,7 +161,6 @@ describe("data-migrations", () => {
                 value: "",
                 type: "stage",
               },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -653,6 +650,147 @@ describe("data-migrations", () => {
       });
     });
 
+    describe("Camera Follow moving from the World to each level", () => {
+      // Saved before the move: two levels with a player each, the World's
+      // Camera Follow on Level 1's player, and a "camera follows me" rule.
+      const legacyGame = () => {
+        const stage = (id: string, actorId: string) => ({
+          id,
+          name: id,
+          order: 0,
+          actors: { [actorId]: { id: actorId, characterId: "player", position: { x: 1, y: 1 } } },
+          variableValues: {
+            width: "10",
+            height: "10",
+            wrapX: "false",
+            wrapY: "false",
+            tileSize: "40",
+            background: "#000",
+            difficulty: "1",
+          },
+        });
+        const game = makeMinimalGame({
+          version: 2,
+          characters: {
+            player: {
+              id: "player",
+              name: "Player",
+              variables: {},
+              spritesheet: { appearances: {}, appearanceNames: {} },
+              rules: [
+                {
+                  id: "follow-me",
+                  name: "Follow me",
+                  mainActorId: "actor:p1",
+                  actors: {},
+                  conditions: [
+                    {
+                      key: "c1",
+                      enabled: true,
+                      left: { globalId: "cameraFollow" },
+                      comparator: "!=",
+                      right: { constant: "actor:p1" },
+                    },
+                  ],
+                  actions: [
+                    {
+                      type: "global",
+                      global: "cameraFollow",
+                      operation: "set",
+                      value: { constant: "actor:p1" },
+                    },
+                  ],
+                },
+              ],
+            },
+          } as any,
+          characterZOrder: ["player"],
+          ui: { playback: { speed: 250, running: false } } as any,
+        }) as any;
+        game.data.world.stages = {
+          level1: stage("level1", "actor:p1"),
+          level2: stage("level2", "actor:p2"),
+        };
+        game.data.world.globals.cameraFollow = {
+          id: "cameraFollow",
+          name: "Camera Follow",
+          value: "actor:p1",
+          type: "actor",
+        };
+        game.data.world.stageVariables = {
+          width: { id: "width", name: "Width", type: "number" },
+          wrapX: { id: "wrapX", name: "Wrap Horizontally", type: "boolean" },
+          height: { id: "height", name: "Height", type: "number" },
+          wrapY: { id: "wrapY", name: "Wrap Vertically", type: "boolean" },
+          tileSize: { id: "tileSize", name: "Tile Size", type: "number" },
+          background: { id: "background", name: "Background", type: "background" },
+          difficulty: { id: "difficulty", name: "Difficulty" },
+        };
+        game.data.world.history = [{ globals: { cameraFollow: { value: ["actor:p2", "actor:p1"] } } }];
+        return game;
+      };
+
+      it("follows the saved actor on its own level, and nothing on the others", () => {
+        const { world } = applyDataMigrations(legacyGame()).data as any;
+        expect(world.stages.level1.variableValues.cameraFollow).to.equal("actor:p1");
+        expect(world.stages.level2.variableValues.cameraFollow).to.equal("");
+        expect(world.globals.cameraFollow).to.equal(undefined);
+        expect(world.history).to.deep.equal([]);
+      });
+
+      it("adds Camera Follow to the Level variables, after the other built-ins", () => {
+        const { world } = applyDataMigrations(legacyGame()).data as any;
+        expect(world.stageVariables.cameraFollow).to.deep.equal({
+          id: "cameraFollow",
+          name: "Camera Follow",
+          type: "actor",
+        });
+        expect(Object.keys(world.stageVariables).slice(-2)).to.deep.equal([
+          "cameraFollow",
+          "difficulty",
+        ]);
+      });
+
+      it("points rules that set or check Camera Follow at the level's", () => {
+        const { characters } = applyDataMigrations(legacyGame()).data as any;
+        const rule = characters.player.rules[0];
+        expect(rule.actions[0]).to.deep.equal({
+          type: "stageVariable",
+          stageVariable: "cameraFollow",
+          operation: "set",
+          value: { constant: "actor:p1" },
+        });
+        expect(rule.conditions[0].left).to.deep.equal({ stageVariableId: "cameraFollow" });
+      });
+
+      it("drops a followed actor that's on no level", () => {
+        const game = legacyGame();
+        game.data.world.globals.cameraFollow.value = "actor:gone";
+        const { world } = applyDataMigrations(game).data as any;
+        expect(world.stages.level1.variableValues.cameraFollow).to.equal("");
+        expect(world.stages.level2.variableValues.cameraFollow).to.equal("");
+      });
+
+      it("keeps the game's saved settings, like its playback speed", () => {
+        const migrated = applyDataMigrations(legacyGame()) as any;
+        expect(migrated.data.ui.playback.speed).to.equal(250);
+      });
+
+      it("moves an unsaved draft's Camera Follow too", () => {
+        const game = legacyGame();
+        game.unsavedData = JSON.parse(JSON.stringify(game.data));
+        game.unsavedData.world.globals.cameraFollow.value = "actor:p2";
+        const { world } = (applyDataMigrations(game) as any).unsavedData;
+        expect(world.stages.level2.variableValues.cameraFollow).to.equal("actor:p2");
+        expect(world.stages.level1.variableValues.cameraFollow).to.equal("");
+      });
+
+      it("leaves a game that's already moved unchanged", () => {
+        const once = applyDataMigrations(legacyGame());
+        expect(applyDataMigrations(JSON.parse(JSON.stringify(once)))).to.deep.equal(once);
+      });
+    });
+
     describe("games that need no migration", () => {
       it("leaves rule boxes alone, so a saved game keeps its playback speed", () => {
         // A game the editor already migrated and saved, after the author added
@@ -726,7 +864,6 @@ describe("data-migrations", () => {
                 value: "",
                 type: "stage",
               },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -769,7 +906,6 @@ describe("data-migrations", () => {
               click: { id: "click", name: "Clicked Actor", value: "", type: "actor" },
               keypress: { id: "keypress", name: "Key Pressed", value: "", type: "key" },
               selectedStageId: { id: "selectedStageId", name: "Current Level", value: "", type: "stage" },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -799,7 +935,6 @@ describe("data-migrations", () => {
               click: { id: "click", name: "Clicked Actor", value: "", type: "actor" },
               keypress: { id: "keypress", name: "Key Pressed", value: "", type: "key" },
               selectedStageId: { id: "selectedStageId", name: "Current Level", value: "", type: "stage" },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -841,7 +976,6 @@ describe("data-migrations", () => {
               click: { id: "click", name: "Clicked Actor", value: "", type: "actor" },
               keypress: { id: "keypress", name: "Key Pressed", value: "", type: "key" },
               selectedStageId: { id: "selectedStageId", name: "Current Level", value: "", type: "stage" },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -885,7 +1019,6 @@ describe("data-migrations", () => {
               click: { id: "click", name: "Clicked Actor", value: "", type: "actor" },
               keypress: { id: "keypress", name: "Key Pressed", value: "", type: "key" },
               selectedStageId: { id: "selectedStageId", name: "Current Level", value: "", type: "stage" },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -928,7 +1061,6 @@ describe("data-migrations", () => {
               click: { id: "click", name: "Clicked Actor", value: "", type: "actor" },
               keypress: { id: "keypress", name: "Key Pressed", value: "", type: "key" },
               selectedStageId: { id: "selectedStageId", name: "Current Level", value: "", type: "stage" },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -967,7 +1099,6 @@ describe("data-migrations", () => {
               click: { id: "click", name: "Clicked Actor", value: "", type: "actor" },
               keypress: { id: "keypress", name: "Key Pressed", value: "", type: "key" },
               selectedStageId: { id: "selectedStageId", name: "Current Level", value: "", type: "stage" },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -1005,7 +1136,6 @@ describe("data-migrations", () => {
               click: { id: "click", name: "Clicked Actor", value: "", type: "actor" },
               keypress: { id: "keypress", name: "Key Pressed", value: "", type: "key" },
               selectedStageId: { id: "selectedStageId", name: "Current Level", value: "", type: "stage" },
-              cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
             },
             input: { keys: {}, clicks: {} },
             evaluatedRuleDetails: {},
@@ -1040,7 +1170,6 @@ describe("data-migrations", () => {
           value: "",
           type: "stage" as const,
         },
-        cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" as const },
       };
 
       it("should seed missing per-stage values from the definition's legacy defaultValue", () => {

@@ -30,6 +30,8 @@ import {
   WorldMinimal,
 } from "../../types";
 import {
+  BUILTIN_STAGE_VARIABLE_IDS,
+  getStageCameraFollow,
   getStageHeight,
   getStageVariableValue,
   getStageWidth,
@@ -175,6 +177,17 @@ export default function WorldOperator(
   let frameAccumulator: FrameAccumulator;
   let sounds: string[] = [];
   let crossStageActorsForDestStage: { [destStageId: string]: { [actorId: string]: Actor } } = {};
+  // Levels whose Camera Follow a door changed this tick (see "teleport").
+  let crossStageCameraFollow: { [destStageId: string]: string } = {};
+
+  // A level's variable values once this tick's doors are done with it.
+  const variableValuesAfterTeleports = (destStageId: string, destStage: Stage) =>
+    destStageId in crossStageCameraFollow
+      ? {
+          ...destStage.variableValues,
+          [BUILTIN_STAGE_VARIABLE_IDS.cameraFollow]: crossStageCameraFollow[destStageId],
+        }
+      : destStage.variableValues;
 
   // Built once per tick/resetForRule. Members are references to the mutable
   // closure state above, so in-place mutations during applyRule are visible
@@ -773,11 +786,21 @@ export default function WorldOperator(
           stageActorForId[action.actorId] = nextActor;
         } else if (action.type === "global") {
           const global = globals[action.global];
+          const value = resolveRuleValue(action.value, "=", stageActorForId, ctx) ?? "";
           if (!global) {
-            // Global was deleted - skip this action
+            // Camera Follow used to be a World variable. A rule from back then
+            // that the data migration didn't reach points this level's camera.
+            const cameraFollowId = BUILTIN_STAGE_VARIABLE_IDS.cameraFollow;
+            if (action.global === cameraFollowId && stageVariables[cameraFollowId]) {
+              stageVariableValues[cameraFollowId] = applyVariableOperation(
+                getStageCameraFollow({ variableValues: stageVariableValues }),
+                action.operation,
+                value,
+              );
+            }
+            // Otherwise the global was deleted - skip this action
             return;
           }
-          const value = resolveRuleValue(action.value, "=", stageActorForId, ctx) ?? "";
           // Current Level can only be a level that exists. A door's level of
           // "None" (stay here) or a deleted level leaves the game where it is.
           if ("type" in global && global.type === "stage" && !previousWorld.stages[value]) {
@@ -873,6 +896,16 @@ export default function WorldOperator(
                 position: { x: destX, y: destY },
               };
               crossStageActorsForDestStage[destStageId][stageActor.id] = teleported;
+              // The camera goes through the door with the actor it follows,
+              // unless the other level's camera follows an actor of its own.
+              const destFollow =
+                crossStageCameraFollow[destStageId] ?? getStageCameraFollow(destStage);
+              if (
+                getStageCameraFollow({ variableValues: stageVariableValues }) === stageActor.id &&
+                !crossStageActorsForDestStage[destStageId][destFollow]
+              ) {
+                crossStageCameraFollow[destStageId] = stageActor.id;
+              }
               delete actors[stageActor.id];
               delete stageActorForId[action.actorId];
             }
@@ -998,6 +1031,7 @@ export default function WorldOperator(
 
     frameAccumulator = new FrameAccumulator(actors);
     crossStageActorsForDestStage = {};
+    crossStageCameraFollow = {};
 
     // lay out the before state and apply any rules that apply to
     // the actors currently on the board
@@ -1092,6 +1126,7 @@ export default function WorldOperator(
     sounds = [];
     evaluatedRuleDetails = {};
     crossStageActorsForDestStage = {};
+    crossStageCameraFollow = {};
 
     // Evaluate each actor once, top-most character first (see
     // sortActorIdsByTickOrder), so an actor blocked by a neighbour that hasn't
@@ -1119,15 +1154,14 @@ export default function WorldOperator(
       const destStage = previousWorld.stages[destStageId];
       if (!destStage) continue; // teleport only populates dests for stages that exist
       // Rules only mutate the current stage's variableValues; cross-stage
-      // teleports just move actors, so before and after share the same
-      // variableValues here.
+      // teleports move actors, and can hand over the camera along with one.
       beforeStages[destStageId] = {
         actors: destStage.actors,
         variableValues: destStage.variableValues,
       };
       afterStages[destStageId] = {
         actors: destActors,
-        variableValues: destStage.variableValues,
+        variableValues: variableValuesAfterTeleports(destStageId, destStage),
       };
     }
 
@@ -1163,6 +1197,12 @@ export default function WorldOperator(
     };
     for (const [destStageId, destActors] of Object.entries(crossStageActorsForDestStage)) {
       stageUpdates[destStageId] = { actors: u.constant(destActors) };
+      const destStage = previousWorld.stages[destStageId];
+      if (destStage && destStageId in crossStageCameraFollow) {
+        stageUpdates[destStageId].variableValues = u.constant(
+          variableValuesAfterTeleports(destStageId, destStage),
+        );
+      }
     }
 
     const updates: Record<string, unknown> = {

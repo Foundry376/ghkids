@@ -133,7 +133,7 @@ export default function worldReducer(
       // guaranteed to have every defined variable populated (invariant), so
       // a straight copy upholds the invariant for the new stage too. Wrapping
       // is the exception: like a new game's first level, a new level starts
-      // without it.
+      // without it. So is Camera Follow: the new level doesn't have the actor.
       const sourceStage = getCurrentStageForWorld(state);
       if (!sourceStage) return state;
       return u(
@@ -144,6 +144,7 @@ export default function worldReducer(
                 ...sourceStage.variableValues,
                 [BUILTIN_STAGE_VARIABLE_IDS.wrapX]: initialStateStage.variableValues.wrapX,
                 [BUILTIN_STAGE_VARIABLE_IDS.wrapY]: initialStateStage.variableValues.wrapY,
+                [BUILTIN_STAGE_VARIABLE_IDS.cameraFollow]: "",
               }),
             },
           },

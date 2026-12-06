@@ -107,6 +107,20 @@ describe("worldReducer stage-variable invariant", () => {
       expect(next.stages[newStageId].variableValues.wrapY).to.equal("false");
       expect(next.stages[sourceStageId].variableValues.wrapX).to.equal("true");
     });
+
+    it("starts the new stage with an empty Camera Follow: its actor isn't on it", () => {
+      const before = initialState.world as WorldMinimal;
+      const sourceStageId = Object.keys(before.stages)[0];
+      let next = reduce(
+        before,
+        setStageVariableValue(WORLDS.ROOT, sourceStageId, "cameraFollow", "actor:hero"),
+      );
+
+      const newStageId = makeId("stage");
+      next = reduce(next, createStageAction(newStageId, "Level 2"));
+      expect(next.stages[newStageId].variableValues.cameraFollow).to.equal("");
+      expect(next.stages[sourceStageId].variableValues.cameraFollow).to.equal("actor:hero");
+    });
   });
 
   describe("SET_STAGE_VARIABLE_VALUE", () => {

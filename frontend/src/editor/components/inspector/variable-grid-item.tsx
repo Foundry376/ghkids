@@ -5,6 +5,7 @@ import { useEditorSelector } from "../../../hooks/redux";
 import { Character, Global, RandomRange, StageVariable } from "../../../types";
 import {
   getStageVariableBooleanInEffect,
+  isBuiltinStageVariableId,
   isStageVariableValueValid,
 } from "../../utils/builtin-stage-variables";
 import { getCurrentStageForWorld } from "../../utils/selectors";
@@ -269,11 +270,8 @@ export const VariableGridItem = ({
           ? "actor"
           : null;
 
-  const isBuiltin =
-    "type" in definition &&
-    (definition.type === "boolean" ||
-      definition.type === "number" ||
-      definition.type === "background");
+  // Built-in level variables (Width, Background, Camera Follow…) keep their names.
+  const isBuiltin = kind === "stageVariable" && isBuiltinStageVariableId(definition.id);
 
   // Built-in level variables (Width, Wrap, Background…) have a required shape,
   // and rules can write anything into them. Reads coerce so the game keeps
@@ -296,6 +294,11 @@ export const VariableGridItem = ({
       : (displayValue ?? null);
 
   const [dropping, setDropping] = useState(false);
+  // While recording, the boxes show the rule's after picture, whose actors
+  // have the rule's ids.
+  const recordingWorld = useEditorSelector((s) =>
+    s.recording.characterId ? s.recording.afterWorld : undefined,
+  );
   const { containerProps } = useDraggableContainer();
 
   const _onDragStart = (event: React.DragEvent) => {
@@ -405,7 +408,9 @@ export const VariableGridItem = ({
   } else if (type === "actor") {
     content = (
       <div className="value sprite">
-        {displayValue && <ConnectedActorBlock actorId={displayValue} />}
+        {displayValue && (
+          <ConnectedActorBlock actorId={displayValue} recordingWorld={recordingWorld} />
+        )}
       </div>
     );
   } else {

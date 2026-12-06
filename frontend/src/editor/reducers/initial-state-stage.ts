@@ -21,6 +21,7 @@ const InitialStage: Stage = {
     wrapY: "false",
     tileSize: "40",
     background: DEFAULT_STAGE_BACKGROUND,
+    cameraFollow: "",
   },
 };
 

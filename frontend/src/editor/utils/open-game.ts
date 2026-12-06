@@ -7,8 +7,9 @@ import { withSavedStageSelected } from "./selectors";
 /**
  * The editor's state for a saved game as it opens. The built-in World
  * variables are put in place: Clicked Actor and Key Pressed describe a moment
- * of play, so they start empty, while Camera Follow and Current Level are the
- * author's and keep their saved values. The game's own World variables stay.
+ * of play, so they start empty, while Current Level is the author's and goes
+ * back to the saved level. The game's own World variables stay. (Camera Follow
+ * is a Level variable, saved on each level.)
  */
 export function editorStateForOpenedGame(
   game: Pick<Game, "data" | "name" | "id" | "published" | "description" | "credits">,
@@ -20,17 +21,7 @@ export function editorStateForOpenedGame(
   const fullState = u(
     {
       world: {
-        globals: {
-          ...InitialState.world.globals,
-          ...(savedGlobals?.cameraFollow?.value
-            ? {
-                cameraFollow: {
-                  ...InitialState.world.globals.cameraFollow,
-                  value: savedGlobals.cameraFollow.value,
-                },
-              }
-            : {}),
-        },
+        globals: { ...InitialState.world.globals },
         metadata: {
           name,
           id,

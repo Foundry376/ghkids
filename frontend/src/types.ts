@@ -269,6 +269,12 @@ export type StageVariable =
       id: "background";
       name: string;
       type: "background";
+    }
+  | {
+      /** The actor the camera keeps in view on this level (a stage actor id, or ""). */
+      id: "cameraFollow";
+      name: string;
+      type: "actor";
     };
 
 export type AppearanceInfo = {
@@ -379,19 +385,12 @@ export type Global =
       name: "Key Pressed";
       value: string;
       type: "key";
-    }
-  | {
-      id: "cameraFollow";
-      name: "Camera Follow";
-      value: string;
-      type: "actor";
     };
 
 export type Globals = {
   click: Global;
   keypress: Global;
   selectedStageId: Global;
-  cameraFollow: Global;
   [globalId: string]: Global;
 };
 

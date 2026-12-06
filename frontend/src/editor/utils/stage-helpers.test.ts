@@ -699,7 +699,6 @@ describe("stage-helpers", () => {
         value: "stage1",
         type: "stage",
       },
-      cameraFollow: { id: "cameraFollow", name: "Camera Follow", value: "", type: "actor" },
       score: { id: "score", name: "Score", value: "100" },
     };
 

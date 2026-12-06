@@ -1,5 +1,5 @@
 /**
- * Helpers for the World's "Camera Follow" variable, which scrolls a stage
+ * Helpers for a level's "Camera Follow" variable, which scrolls a stage
  * bigger than the view so the chosen actor stays in the middle while the game
  * plays.
  */

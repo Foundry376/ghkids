@@ -2,6 +2,7 @@
 
 import { Game } from "../types";
 import {
+  BUILTIN_STAGE_VARIABLE_IDS,
   BUILTIN_STAGE_VARIABLE_INITIAL_VALUES,
   BUILTIN_STAGE_VARIABLES,
 } from "./utils/builtin-stage-variables";
@@ -80,10 +81,14 @@ function migrateDiceConditions(characters: any) {
 }
 
 export function applyDataMigrations(game: Game): Game {
-  const nonmigrated = JSON.stringify(game);
+  // Camera Follow moving from the World to each level doesn't touch anything
+  // the saved ui points at, so it runs before the "did anything change" check
+  // below. Otherwise every game saved before the move would lose its saved ui
+  // (like its playback speed) the next time it opened.
+  const nonmigrated = JSON.stringify(migrateCameraFollowToLevels(JSON.parse(JSON.stringify(game))));
   const migrationErrors: Error[] = [];
 
-  const result = JSON.parse(JSON.stringify(game), (key, value) => {
+  const result = JSON.parse(nonmigrated, (key, value) => {
     try {
       if (key === "transform") {
         return applyValueChanges(value);
@@ -331,4 +336,79 @@ function stripLegacyStageDimensions(world: any) {
     delete s.width;
     delete s.height;
   }
+}
+
+const CAMERA_FOLLOW = BUILTIN_STAGE_VARIABLE_IDS.cameraFollow;
+
+/**
+ * Dec 2026: Camera Follow was one World variable shared by every level, so a
+ * game that switched levels lost the camera unless a rule set it again. Now
+ * it's a built-in Level variable. The level that has the followed actor keeps
+ * following it, the others start empty, and rules that set or check the World
+ * variable use the level's instead. Idempotent.
+ */
+export function migrateCameraFollowToLevels(game: any) {
+  for (const data of [game?.data, game?.unsavedData]) {
+    if (!data) continue;
+    migrateCameraFollowInWorld(data.world);
+    migrateCameraFollowInWorld(data.recording?.beforeWorld);
+    migrateCameraFollowInWorld(data.recording?.afterWorld);
+    retargetCameraFollowRules(data.characters);
+    retargetCameraFollowRules(data.recording);
+  }
+  return game;
+}
+
+function migrateCameraFollowInWorld(world: any) {
+  if (!world) return;
+  const legacy = world.globals?.[CAMERA_FOLLOW];
+  if (!world.stageVariables) {
+    world.stageVariables = {};
+  }
+  if (!world.stageVariables[CAMERA_FOLLOW]) {
+    // Right after the other built-ins, where a new game has it.
+    const entries = Object.entries(world.stageVariables);
+    const background = entries.findIndex(([id]) => id === BUILTIN_STAGE_VARIABLE_IDS.background);
+    entries.splice(background === -1 ? entries.length : background + 1, 0, [
+      CAMERA_FOLLOW,
+      { ...BUILTIN_STAGE_VARIABLES[CAMERA_FOLLOW] },
+    ]);
+    world.stageVariables = Object.fromEntries(entries);
+  }
+  for (const stage of Object.values<any>(world.stages ?? {})) {
+    if (!stage) continue;
+    if (!stage.variableValues) {
+      stage.variableValues = {};
+    }
+    if (stage.variableValues[CAMERA_FOLLOW] === undefined) {
+      const followed = legacy?.value;
+      stage.variableValues[CAMERA_FOLLOW] = followed && stage.actors?.[followed] ? followed : "";
+    }
+  }
+  if (legacy) {
+    delete world.globals[CAMERA_FOLLOW];
+    // Saved history entries are diffs that include the World variable.
+    world.history = [];
+  }
+}
+
+/** Point rule actions and conditions at the level's Camera Follow. */
+function retargetCameraFollowRules(node: any) {
+  if (Array.isArray(node)) {
+    node.forEach(retargetCameraFollowRules);
+    return;
+  }
+  if (!node || typeof node !== "object") return;
+  if (node.type === "global" && node.global === CAMERA_FOLLOW) {
+    // An action: "Put <actor> into Camera Follow".
+    node.type = "stageVariable";
+    node.stageVariable = CAMERA_FOLLOW;
+    delete node.global;
+  }
+  if (node.globalId === CAMERA_FOLLOW) {
+    // One side of a condition.
+    node.stageVariableId = CAMERA_FOLLOW;
+    delete node.globalId;
+  }
+  Object.values(node).forEach(retargetCameraFollowRules);
 }

@@ -363,7 +363,12 @@ export const RecordingActions = (props: { characters: Characters; recording: Rec
             actors={afterStage.actors}
             characters={characters}
             onChange={(value) => onChange({ ...a, value })}
-            impliedDatatype={null}
+            // "Put <this actor> into Camera Follow" shows the actor, not its id.
+            impliedDatatype={
+              declaration && "type" in declaration && declaration.type === "actor"
+                ? { type: "actor" }
+                : null
+            }
             comparator="="
             expectsNumber={a.operation !== "set"}
           />

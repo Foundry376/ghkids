@@ -1,15 +1,20 @@
 import { MutableRefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 import { EditorState, RuleExtent, Stage as StageType, WorldMinimal } from "../../../types";
-import { getStageHeight, getStageWidth } from "../../utils/builtin-stage-variables";
+import {
+  getStageCameraFollow,
+  getStageHeight,
+  getStageWidth,
+} from "../../utils/builtin-stage-variables";
 import { cameraMoveFor, cameraScrollFor, CameraFollowState } from "../../utils/camera-follow";
 
 type ElementRef = MutableRefObject<HTMLDivElement | null | undefined>;
 
 /**
  * Camera Follow: on a level bigger than the view, scroll so the actor in the
- * World's Camera Follow variable stays in the middle while the game plays,
- * steps or rewinds. The scroll stops at the stage's edges. While the game is
+ * level's Camera Follow variable stays in the middle while the game plays,
+ * steps or rewinds. Each level has its own, so switching levels follows that
+ * level's actor. The scroll stops at the stage's edges. While the game is
  * stopped, the author can scroll around freely; the camera only moves again
  * when the game does.
  *
@@ -40,7 +45,7 @@ export function useCameraFollow({
   const stageWidth = getStageWidth(stage);
   const stageHeight = getStageHeight(stage);
 
-  const cameraFollowId = world.globals?.cameraFollow?.value || "";
+  const cameraFollowId = getStageCameraFollow(stage);
   const followedActor = cameraFollowId ? stage.actors[cameraFollowId] : undefined;
   const followX = followedActor?.position.x;
   const followY = followedActor?.position.y;

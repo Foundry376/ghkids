@@ -15,6 +15,7 @@ export const BUILTIN_STAGE_VARIABLE_IDS = {
   wrapY: "wrapY",
   tileSize: "tileSize",
   background: "background",
+  cameraFollow: "cameraFollow",
 } as const;
 
 // Order here drives the row order in the right-panel Level section. The
@@ -22,6 +23,7 @@ export const BUILTIN_STAGE_VARIABLE_IDS = {
 //   Width      | Wrap Horizontally
 //   Height     | Wrap Vertically
 //   Tile Size  | Background
+//   Camera Follow
 export const BUILTIN_STAGE_VARIABLES: Record<string, StageVariable> = {
   [BUILTIN_STAGE_VARIABLE_IDS.width]: {
     id: "width",
@@ -53,6 +55,13 @@ export const BUILTIN_STAGE_VARIABLES: Record<string, StageVariable> = {
     name: "Background",
     type: "background",
   },
+  // The actor this level's camera keeps in view while the game plays. Each
+  // level has its own, so switching levels follows that level's player.
+  [BUILTIN_STAGE_VARIABLE_IDS.cameraFollow]: {
+    id: "cameraFollow",
+    name: "Camera Follow",
+    type: "actor",
+  },
 };
 
 /**
@@ -69,6 +78,7 @@ export const BUILTIN_STAGE_VARIABLE_INITIAL_VALUES: Record<string, string> = {
   [BUILTIN_STAGE_VARIABLE_IDS.wrapY]: "true",
   [BUILTIN_STAGE_VARIABLE_IDS.tileSize]: "40",
   [BUILTIN_STAGE_VARIABLE_IDS.background]: "url('/src/editor/img/backgrounds/Layer0_2.png')",
+  [BUILTIN_STAGE_VARIABLE_IDS.cameraFollow]: "",
 };
 
 export function isBuiltinStageVariableId(id: string): boolean {
@@ -179,6 +189,11 @@ export function getStageBackground(stage: Pick<Stage, "variableValues">): string
     stage.variableValues[BUILTIN_STAGE_VARIABLE_IDS.background],
     BUILTIN_STAGE_VARIABLE_FALLBACKS.background,
   );
+}
+
+/** The id of the actor this level's camera follows, or "" for none. */
+export function getStageCameraFollow(stage: Pick<Stage, "variableValues">): string {
+  return stage.variableValues?.[BUILTIN_STAGE_VARIABLE_IDS.cameraFollow] || "";
 }
 
 /**
