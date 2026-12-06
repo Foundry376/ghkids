@@ -253,5 +253,24 @@ export const ConnectedActorBlock = ({
   if (actor && character) {
     return <ActorBlock actor={actor} character={character} showStagePosition />;
   }
-  return <span>{actorId}</span>;
+  // The actor is on another level (eg: Camera Follow still holds the player
+  // from the level before), or gone. Its id means nothing to a kid.
+  const elsewhere = Object.values((recordingWorld || world).stages).find((s) => s.actors[actorId]);
+  const otherActor = elsewhere?.actors[actorId];
+  const otherCharacter = otherActor && characters[otherActor.characterId];
+  if (elsewhere && otherActor && otherCharacter) {
+    const label = `${otherCharacter.name} on ${elsewhere.name}`;
+    return (
+      <code className="actor-elsewhere" title={label}>
+        <Sprite
+          spritesheet={otherCharacter.spritesheet}
+          appearance={otherActor.appearance}
+          transform={otherActor.transform}
+          fit
+        />
+        {label}
+      </code>
+    );
+  }
+  return <span className="actor-elsewhere">Not on any level</span>;
 };

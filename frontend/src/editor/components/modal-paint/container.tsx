@@ -16,6 +16,7 @@ import PixelCanvas from "./pixel-canvas";
 import PixelColorPicker from "./pixel-color-picker";
 import { PixelToolSize } from "./pixel-tool-size";
 import PixelToolbar from "./pixel-toolbar";
+import { appearanceNameForNewSprite } from "./sprite-name";
 import SpriteVariablesPanel from "./sprite-variables-panel";
 import VariableOverlay from "./variable-overlay";
 
@@ -251,6 +252,10 @@ const PaintContainer: React.FC = () => {
     forgetSpriteName();
     reduxDispatch(paintCharacterAppearance(null));
 
+    // A new sprite's name also replaces a default appearance name like "idle",
+    // but not a name the user typed for this appearance.
+    const appearanceName = character.spritesheet.appearanceNames?.[appearanceId];
+
     // Update character data after small delay
     setTimeout(() => {
       adjustForAnchorChange(saveData);
@@ -260,7 +265,9 @@ const PaintContainer: React.FC = () => {
           spritesheet: spritesheetForSaveData(
             saveData,
             appearanceId,
-            generatedSpriteName || character.spritesheet.appearanceNames?.[appearanceId],
+            generatedSpriteName
+              ? appearanceNameForNewSprite(appearanceName, generatedSpriteName)
+              : appearanceName,
           ),
         }),
       );

@@ -23,7 +23,8 @@ const StagePicker = (props: {
   return (
     <ButtonDropdown size="sm" disabled={disabled} isOpen={open} toggle={() => setOpen(!open)}>
       <DropdownToggle caret>{stages[value] ? stages[value].name : "None"}</DropdownToggle>
-      <DropdownMenu>
+      {/* Render the menu in <body> so the scrolling rule panels don't clip it to one item. */}
+      <DropdownMenu container="body">
         {getStagesListForWorld({ stages }).map((s) => (
           <DropdownItem onClick={() => onChange({ target: { value: s.id } })} key={s.id}>
             {s.name}

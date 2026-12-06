@@ -13,6 +13,7 @@ import {
 } from "../../types";
 import {
   adjustForAppearanceAnchorChange,
+  createCharacterAppearance,
   createCharacterFlowContainer,
   upsertCharacter,
 } from "../actions/characters-actions";
@@ -412,6 +413,43 @@ describe("characters-reducer UPSERT_CHARACTER", () => {
   });
 });
 
+describe("characters-reducer createCharacterAppearance", () => {
+  // A 2x2 speech bubble whose anchor (where the character stands) is the
+  // bottom-left square, not the top-left one.
+  const bubble = {
+    anchor: { x: 0, y: 1 },
+    width: 2,
+    height: 2,
+    filled: { "0,0": true, "1,0": true, "0,1": true },
+    variableOverlay: { showVariables: true, visibleVariables: { score: true } },
+  };
+  const state: Characters = {
+    baker: makeCharacter({
+      id: "baker",
+      spritesheet: {
+        appearances: { default: ["data:baker"], bubble: ["data:bubble"] },
+        appearanceNames: { default: "Default", bubble: "Bubble" },
+        appearanceInfo: { bubble },
+      },
+    }),
+  };
+
+  it("gives a copy of an appearance the same anchor square, size and labels", () => {
+    const next = reduce(state, createCharacterAppearance("baker", "copy", "data:bubble", bubble));
+    const { appearances, appearanceNames, appearanceInfo } = next.baker.spritesheet;
+    expect(appearances.copy).to.deep.equal(["data:bubble"]);
+    expect(appearanceNames.copy).to.equal("untitled");
+    expect(appearanceInfo!.copy).to.deep.equal(bubble);
+    expect(appearanceInfo!.bubble).to.deep.equal(bubble);
+  });
+
+  it("adds no info for an appearance that isn't a copy", () => {
+    const next = reduce(state, createCharacterAppearance("baker", "fresh", null, bubble));
+    expect(next.baker.spritesheet.appearanceNames.fresh).to.equal("untitled");
+    expect(next.baker.spritesheet.appearanceInfo).to.deep.equal({ bubble });
+  });
+});
+
 describe("characters-reducer ADJUST_FOR_APPEARANCE_ANCHOR_CHANGE", () => {
   function actorAt(
     id: string,
@@ -532,8 +570,14 @@ describe("characters-reducer ADJUST_FOR_APPEARANCE_ANCHOR_CHANGE", () => {
     const r = after.hero.rules[0] as Rule;
     // main not affected, both targets affected => offsets shift by d = (1, 0).
     expect(r.actors.h.position).to.deep.equal({ x: 2, y: 1 });
-    expect((r.actions[0] as { offset: { x: number; y: number } }).offset).to.deep.equal({ x: 4, y: 0 });
-    expect((r.actions[1] as { offset: { x: number; y: number } }).offset).to.deep.equal({ x: 6, y: 0 });
+    expect((r.actions[0] as { offset: { x: number; y: number } }).offset).to.deep.equal({
+      x: 4,
+      y: 0,
+    });
+    expect((r.actions[1] as { offset: { x: number; y: number } }).offset).to.deep.equal({
+      x: 6,
+      y: 0,
+    });
   });
 
   it("does nothing when the anchor did not move", () => {
