@@ -471,6 +471,11 @@ export type UIState = {
   paint: {
     characterId: string | null;
     appearanceId: string | null;
+    /**
+     * Set while painting a character that was just created and hasn't been
+     * saved yet: what was selected before, which Cancel goes back to.
+     */
+    newCharacter?: { characterId: string | null; actors: ActorSelection | null } | null;
   };
   modal: {
     openId: string | null;
