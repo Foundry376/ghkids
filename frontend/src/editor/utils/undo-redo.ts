@@ -16,6 +16,8 @@ type PushStackAction = {
   type: typeof PUSH_STACK;
   triggeringActionType: string;
   diff: Delta;
+  /** The diff covers the step on top of the stack too, so it replaces it. */
+  replaceTop?: boolean;
 };
 
 export type UndoRedoAction = UndoAction | RedoAction | PushStackAction;
@@ -166,8 +168,9 @@ export const undoRedoReducerFactory = ({
       }
       const diff = diffByApplyingOptions(pushAction.diff, { trackedKeys });
       if (diff) {
+        const kept = pushAction.replaceTop ? state.undoStack.slice(0, -1) : state.undoStack;
         return Object.assign({}, state, {
-          undoStack: [...state.undoStack, diff].slice(-MAX_UNDO_STEPS),
+          undoStack: [...kept, diff].slice(-MAX_UNDO_STEPS),
           redoStack: [],
         });
       }
@@ -179,30 +182,53 @@ export const undoRedoReducerFactory = ({
 
 import { Middleware } from "redux";
 
-export const undoRedoMiddleware: Middleware = (store) => (next) => (action) => {
-  const typedAction = action as { type: string };
-  if ([PERFORM_UNDO, PERFORM_REDO, PUSH_STACK].includes(typedAction.type)) {
-    return next(action);
-  }
+/**
+ * Labels an edit so that a run of edits with the same label, with nothing else
+ * in between, makes one undo step. A text box that saves on every keystroke
+ * labels each save with its own name, so undoing "125" takes one Undo.
+ */
+export function withUndoMergeKey<T extends object>(action: T, undoMergeKey?: string): T {
+  return undoMergeKey ? { ...action, undoMergeKey } : action;
+}
 
-  const before = store.getState();
-  const result = next(action);
-  const after = store.getState();
+export const undoRedoMiddleware: Middleware = (store) => {
+  // The labelled run the top undo step holds: the state before its first edit.
+  let run: { key: string; base: unknown; top: Delta } | null = null;
+  const top = () => (store.getState() as StateWithStacks).undoStack.slice(-1)[0];
 
-  const t = Date.now();
-  const diff = patcher.diff(
-    omitDerivedState(after as StateWithStacks),
-    omitDerivedState(before as StateWithStacks)
-  );
-  if (Date.now() - t > 50) {
-    console.warn("Spent more than 50ms creating the undo/redo diff.");
-  }
-  if (diff && Object.keys(diff).length > 0) {
-    store.dispatch({
-      type: "PUSH_STACK",
-      triggeringActionType: typedAction.type,
-      diff: diff,
-    });
-  }
-  return result;
+  return (next) => (action) => {
+    const typedAction = action as { type: string; undoMergeKey?: string };
+    if ([PERFORM_UNDO, PERFORM_REDO, PUSH_STACK].includes(typedAction.type)) {
+      if (typedAction.type !== PUSH_STACK) run = null;
+      return next(action);
+    }
+
+    const before = store.getState();
+    const result = next(action);
+    const after = store.getState();
+
+    const key = typedAction.undoMergeKey;
+    const merging = !!key && run?.key === key && top() === run.top;
+    const base = merging && run ? run.base : before;
+
+    const t = Date.now();
+    const diff = patcher.diff(
+      omitDerivedState(after as StateWithStacks),
+      omitDerivedState(base as StateWithStacks)
+    );
+    if (Date.now() - t > 50) {
+      console.warn("Spent more than 50ms creating the undo/redo diff.");
+    }
+    const topBefore = top();
+    if (diff && Object.keys(diff).length > 0) {
+      store.dispatch({
+        type: "PUSH_STACK",
+        triggeringActionType: typedAction.type,
+        diff: diff,
+        replaceTop: merging,
+      });
+    }
+    run = key && (merging || top() !== topBefore) ? { key, base, top: top() } : null;
+    return result;
+  };
 };

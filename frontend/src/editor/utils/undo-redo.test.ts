@@ -3,6 +3,7 @@ import { applyMiddleware, createStore, Store } from "redux";
 
 import { Characters, EditorState, World } from "../../types";
 import { advanceGameState, changeActors } from "../actions/stage-actions";
+import { upsertGlobal } from "../actions/world-actions";
 import { WORLDS } from "../constants/constants";
 import rootReducer from "../reducers";
 import InitialState from "../reducers/initial-state";
@@ -15,7 +16,7 @@ import {
   makeStage,
   makeWorld,
 } from "./__tests__/test-fixtures";
-import { MAX_UNDO_STEPS, redo, undo, undoRedoMiddleware } from "./undo-redo";
+import { MAX_UNDO_STEPS, redo, undo, undoRedoMiddleware, withUndoMergeKey } from "./undo-redo";
 
 const CHARACTER_ID = "char-1";
 const ACTOR_ID = "actor-1";
@@ -202,5 +203,72 @@ describe("undo-redo", () => {
     store.dispatch(undo());
 
     expect(store.getState().world).to.deep.equal(world);
+  });
+});
+
+describe("undo-redo while typing a value", () => {
+  /** A store with a World variable Score (0), and the undo step that made it. */
+  function makeStoreWithScore() {
+    const store = makeEditorStore();
+    store.dispatch(upsertGlobal(WORLDS.ROOT, "score", { id: "score", name: "Score", value: "0" }));
+    return store;
+  }
+  const typeScore = (store: Store<EditorState>, value: string, key = "variable-box:score") =>
+    store.dispatch(withUndoMergeKey(upsertGlobal(WORLDS.ROOT, "score", { value }), key));
+  const score = (store: Store<EditorState>) => store.getState().world.globals.score?.value;
+  const steps = (store: Store<EditorState>) => store.getState().undoStack.length;
+
+  it("makes one undo step for a run of edits with the same label", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "1");
+    typeScore(store, "12");
+    typeScore(store, "1");
+    typeScore(store, "15");
+    expect(steps(store)).to.equal(2);
+
+    store.dispatch(undo());
+    expect(score(store)).to.equal("0");
+    store.dispatch(redo());
+    expect(score(store)).to.equal("15");
+  });
+
+  it("starts a new step for a different label or an unlabelled edit", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "3");
+    typeScore(store, "4", "variable-box:lives");
+    store.dispatch(upsertGlobal(WORLDS.ROOT, "score", { value: "5" }));
+    store.dispatch(upsertGlobal(WORLDS.ROOT, "score", { value: "6" }));
+    expect(steps(store)).to.equal(5);
+  });
+
+  it("starts a new step after anything else happens, such as a step of the game", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "3");
+    tick(store, 1);
+    typeScore(store, "4");
+    expect(steps(store)).to.equal(3);
+    store.dispatch(undo());
+    expect(score(store)).to.equal("3");
+  });
+
+  it("starts a new step after an undo", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "3");
+    store.dispatch(undo());
+    typeScore(store, "5");
+    typeScore(store, "6");
+    expect(steps(store)).to.equal(2);
+    store.dispatch(undo());
+    expect(score(store)).to.equal("0");
+  });
+
+  it("keeps merging after the value is typed back to what it was", () => {
+    const store = makeStoreWithScore();
+    typeScore(store, "05");
+    typeScore(store, "0");
+    typeScore(store, "9");
+    expect(steps(store)).to.equal(2);
+    store.dispatch(undo());
+    expect(score(store)).to.equal("0");
   });
 });
