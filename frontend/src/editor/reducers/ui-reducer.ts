@@ -5,7 +5,7 @@ import { Actions } from "../actions";
 import * as Types from "../constants/action-types";
 import { TOOLS, WORLDS } from "../constants/constants";
 import { getCurrentStageForWorld } from "../utils/selectors";
-import { buildActorSelection } from "../utils/stage-helpers";
+import { buildActorSelection, findRule } from "../utils/stage-helpers";
 import initialState from "./initial-state";
 
 /**
@@ -26,6 +26,29 @@ export function withSelectionOnCurrentLevel(state: EditorState): EditorState {
   const actorIds = selection.actorIds.filter((id) => stage.actors[id]);
   const selectedActors = actorIds.length ? { ...selection, stageId: stage.id, actorIds } : null;
   return Object.assign({}, state, { ui: Object.assign({}, state.ui, { selectedActors }) });
+}
+
+/**
+ * A new rule goes at the top of the Rules list, which may be scrolled down.
+ * After Done, select the rule the recording added: the Rules list scrolls the
+ * selected rule into view when it comes back, ready to rename. Runs on the
+ * state after the reducers, so the selection only changes when the rule was
+ * really added (not when re-recording an existing rule, or when nothing could
+ * be recorded).
+ */
+export function withRecordedRuleSelected(state: EditorState, action: Actions): EditorState {
+  if (action.type !== Types.FINISH_RECORDING) {
+    return state;
+  }
+  const added = Object.values(state.characters).some(
+    (character) => findRule(character, action.newRuleId)[0],
+  );
+  if (!added) {
+    return state;
+  }
+  return Object.assign({}, state, {
+    ui: Object.assign({}, state.ui, { selectedRuleId: action.newRuleId }),
+  });
 }
 
 export default function uiReducer(
@@ -52,15 +75,9 @@ export default function uiReducer(
       });
     }
     case Types.FINISH_RECORDING: {
-      // A new rule goes at the top of the Rules list, which may be scrolled
-      // down. Selecting it makes the list scroll it into view when it comes
-      // back, ready to rename. Re-recording an existing rule leaves the
-      // selection alone.
-      const addedRule = !entireState.recording.ruleId;
       return Object.assign({}, state, {
         selectedToolId: TOOLS.POINTER,
         selectedActors: null,
-        selectedRuleId: addedRule ? action.newRuleId : state.selectedRuleId,
       });
     }
     case Types.SELECT_TOOL_ID:

@@ -134,4 +134,18 @@ describe("selected rule after recording", () => {
     expect(idleRules(state).map((r) => r.id)).to.deep.equal(["go"]);
     expect(state.ui.selectedRuleId).to.equal("go");
   });
+
+  it("keeps the selection when Done can't add a rule", () => {
+    let state = rootReducer(makeState(), selectRule("go"));
+    state = rootReducer(state, {
+      type: Types.SETUP_RECORDING_FOR_ACTOR,
+      characterId: "bot",
+      actor: robot,
+    });
+    // The character being recorded is gone, so the characters reducer bails.
+    state = { ...state, recording: { ...state.recording, characterId: "ghost" } };
+    state = rootReducer(state, finishRecording());
+    expect(idleRules(state).map((r) => r.id)).to.deep.equal(["go"]);
+    expect(state.ui.selectedRuleId).to.equal("go");
+  });
 });
