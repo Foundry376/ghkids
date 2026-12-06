@@ -134,13 +134,18 @@ const StageControls: React.FC<StageControlsProps> = ({
             </svg>
           </Button>
         )}
-        {/* Restart - players can always start a finished game over from here */}
+        {/* Restart - players can always start a finished game over from here. It throws
+            away the run, so it acts on release (slide off to cancel), and it lets go of
+            focus so the game's Space and Enter keys don't press it again. */}
         {onRestart && (
           <Button
             className="transport-btn"
             title="Restart Game"
             aria-label="Restart Game"
-            {...forgivingPress(onRestart, { fireOn: "press" })}
+            {...forgivingPress((event) => {
+              event.currentTarget.blur();
+              onRestart();
+            })}
           >
             <i className="fa fa-refresh" style={{ fontSize: 16, width: 18 }} />
           </Button>
