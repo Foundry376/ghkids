@@ -471,6 +471,8 @@ export type UIState = {
   paint: {
     characterId: string | null;
     appearanceId: string | null;
+    /** The editor was opened by creating the character, and it hasn't been saved yet. */
+    newCharacter?: boolean;
   };
   modal: {
     openId: string | null;

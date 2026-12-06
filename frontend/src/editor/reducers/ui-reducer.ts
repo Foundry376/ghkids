@@ -130,6 +130,7 @@ export default function uiReducer(
         paint: {
           characterId: action.characterId,
           appearanceId: action.appearanceId,
+          newCharacter: !!action.newCharacter,
         },
       });
     case Types.UPDATE_KEYPICKER_STATE:

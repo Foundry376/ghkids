@@ -1,7 +1,16 @@
 import { expect } from "chai";
+import { Dispatch } from "redux";
 import { EditorState } from "../../types";
 import { advanceGameState } from "../actions/stage-actions";
-import { select, selectStageId } from "../actions/ui-actions";
+import { Actions } from "../actions";
+import { createCharacter } from "../actions/characters-actions";
+import {
+  cancelPainting,
+  paintCharacterAppearance,
+  paintNewCharacter,
+  select,
+  selectStageId,
+} from "../actions/ui-actions";
 import { upsertGlobal } from "../actions/world-actions";
 import { WORLDS } from "../constants/constants";
 import {
@@ -101,5 +110,60 @@ describe("selection when the level changes", () => {
     let state = rootReducer(makeState(), selectOn("level1", ["robot"], WORLDS.AFTER));
     state = rootReducer(state, selectStageId(WORLDS.ROOT, "level2"));
     expect(state.ui.selectedActors?.worldId).to.equal(WORLDS.AFTER);
+  });
+});
+
+type Thunk = (dispatch: Dispatch<Actions>, getState: () => EditorState) => void;
+
+/** Applies a plain action, or runs a thunk, against the reducers like the store does. */
+function run(state: EditorState, action: Actions | Thunk): EditorState {
+  let next = state;
+  const dispatch: Dispatch<Actions> = (a) => {
+    next = rootReducer(next, a);
+    return a;
+  };
+  if (typeof action === "function") {
+    action(dispatch, () => next);
+  } else {
+    dispatch(action);
+  }
+  return next;
+}
+
+describe("creating a character with Library +", () => {
+  it("selects the new character, so the Appearances panel shows it", () => {
+    let state = run(makeState(), select("rock", null));
+    state = run(state, createCharacter("new"));
+    state = run(state, paintNewCharacter("new"));
+    expect(state.ui.selectedCharacterId).to.equal("new");
+    expect(state.ui.paint).to.deep.equal({
+      characterId: "new",
+      appearanceId: "idle",
+      newCharacter: true,
+    });
+  });
+
+  it("removes the new character again on Cancel", () => {
+    let state = run(makeState(), createCharacter("new"));
+    state = run(state, paintNewCharacter("new"));
+    state = run(state, cancelPainting());
+    expect(state.characters.new).to.equal(undefined);
+    expect(state.ui.paint.characterId).to.equal(null);
+    expect(state.ui.selectedCharacterId).to.equal(null);
+  });
+
+  it("keeps the character on Cancel once a drawing of it was saved", () => {
+    let state = run(makeState(), createCharacter("new"));
+    state = run(state, paintNewCharacter("new"));
+    // Duplicate as New Appearance saves the drawing and opens the copy.
+    state = run(state, paintCharacterAppearance("new", "copy"));
+    state = run(state, cancelPainting());
+    expect(state.characters.new).to.not.equal(undefined);
+  });
+
+  it("keeps an existing character on Cancel", () => {
+    let state = run(makeState(), paintCharacterAppearance("rock", "idle"));
+    state = run(state, cancelPainting());
+    expect(state.characters.rock).to.not.equal(undefined);
   });
 });

@@ -19,6 +19,7 @@ import { setupRecordingForCharacter } from "../actions/recording-actions";
 
 import {
   paintCharacterAppearance,
+  paintNewCharacter,
   select,
   selectToolId,
   selectToolItem,
@@ -328,7 +329,7 @@ export const Library: React.FC = () => {
   const onCreateCharacter = useCallback(() => {
     const newCharacterId = makeId("character");
     dispatch(createCharacter(newCharacterId));
-    dispatch(paintCharacterAppearance(newCharacterId, "idle"));
+    dispatch(paintNewCharacter(newCharacterId));
   }, [dispatch]);
 
   const onCreateDoor = useCallback(() => {
