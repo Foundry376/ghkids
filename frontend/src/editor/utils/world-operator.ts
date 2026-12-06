@@ -181,6 +181,20 @@ export default function WorldOperator(
   // through ctx without rebuilding it.
   let ctx: RuleValueContext;
 
+  /**
+   * For a condition comparing Clicked Actor with an actor (= or !=), which
+   * side Clicked Actor is on. Clicked Actor holds one actor, but a kid can
+   * click several between two ticks, so these compare against all of them.
+   */
+  function clickSideOf(condition: RuleCondition): "left" | "right" | null {
+    if (condition.comparator !== "=" && condition.comparator !== "!=") {
+      return null;
+    }
+    const onLeft = "globalId" in condition.left && condition.left.globalId === "click";
+    const onRight = "globalId" in condition.right && condition.right.globalId === "click";
+    return onLeft === onRight ? null : onLeft ? "left" : "right";
+  }
+
   function conditionMatches(condition: RuleCondition, left: string | null, right: string | null) {
     if (condition.comparator === "=" || condition.comparator === "!=") {
       // The global is comma-joined for display, but equality means membership
@@ -193,6 +207,15 @@ export default function WorldOperator(
         const key = keypressOnLeft ? right : left;
         const pressed = key !== null && input.keys[canonicalKey(key)] === true;
         return condition.comparator === "=" ? pressed : !pressed;
+      }
+
+      // Equality means "was this actor clicked?", so every clicked actor's
+      // "Clicked Actor = this" rule fires, not just the first one's.
+      const clickSide = clickSideOf(condition);
+      if (clickSide) {
+        const actorId = clickSide === "left" ? right : left;
+        const clicked = actorId !== null && input.clicks[actorId] === true;
+        return condition.comparator === "=" ? clicked : !clicked;
       }
     }
     return comparatorMatches(condition.comparator, left, right);
@@ -239,7 +262,8 @@ export default function WorldOperator(
           ("actorId" in a.right && a.right.actorId === ruleActor.id)),
     );
 
-    for (const { left, right, comparator } of rconditions) {
+    for (const condition of rconditions) {
+      const { left, right, comparator } = condition;
       if (("actorId" in left || "actorId" in right) && stageActorsForId === "avoiding-recursion") {
         continue;
       }
@@ -263,7 +287,7 @@ export default function WorldOperator(
       let found = false;
       for (const leftOpt of leftValue) {
         for (const rightOpt of rightValue) {
-          if (comparatorMatches(comparator, leftOpt[0], rightOpt[0])) {
+          if (conditionMatches(condition, leftOpt[0], rightOpt[0])) {
             found = true;
           }
         }
@@ -427,7 +451,17 @@ export default function WorldOperator(
       // Actual rule evaluation
       const result = checkRuleScenario(rule);
       if (result.passed && result.stageActorForId) {
+        // When several actors were clicked, the rule's actions see the one
+        // its "Clicked Actor = ..." condition matched in Clicked Actor.
+        const clickValue = globals.click.value;
+        const matchedClick = result.clickedActorId;
+        if (matchedClick && matchedClick !== clickValue) {
+          globals.click.value = matchedClick;
+        }
         applyRule(rule, { stageActorForId: result.stageActorForId, createActorIds: true });
+        if (matchedClick && matchedClick !== clickValue) {
+          globals.click.value = clickValue;
+        }
       }
       return { details: result.details, stop: result.details.passed };
     }
@@ -448,6 +482,8 @@ export default function WorldOperator(
     type CheckRuleScenarioResult = {
       passed: boolean;
       stageActorForId: { [ruleActorId: string]: Actor } | null;
+      /** The clicked actor a passing "Clicked Actor = ..." condition matched. */
+      clickedActorId?: string | null;
       details: EvaluatedRuleDetails;
     };
 
@@ -475,6 +511,7 @@ export default function WorldOperator(
       // Initialize details tracking
       const squares: EvaluatedSquare[] = [];
       const conditions: EvaluatedCondition[] = [];
+      let clickedActorId: string | null = null;
       let failedAt: EvaluatedRuleDetails["failedAt"] | undefined;
 
       const makeFailResult = (
@@ -673,11 +710,17 @@ export default function WorldOperator(
             ctx,
           );
           const passed = conditionMatches(condition, left, right);
+          // A passing "Clicked Actor = X" matched X, which may not be the
+          // actor the global names when several were clicked: show X.
+          const clickSide = condition.comparator === "=" && passed && clickSideOf(condition);
+          if (clickSide) {
+            clickedActorId = clickSide === "left" ? right : left;
+          }
           conditions.push({
             conditionKey: condition.key,
             passed,
-            leftValue: left,
-            rightValue: right,
+            leftValue: clickSide === "left" ? clickedActorId : left,
+            rightValue: clickSide === "right" ? clickedActorId : right,
           });
           if (!passed && !failedAt) {
             failedAt = "condition-failed";
@@ -693,6 +736,7 @@ export default function WorldOperator(
       return {
         passed: true,
         stageActorForId: stageActorsForRuleActorIds,
+        clickedActorId,
         details: {
           passed: true,
           squares,
@@ -1081,7 +1125,8 @@ export default function WorldOperator(
     // mutable things
     globals = deepClone(previousWorld.globals);
     globals.keypress = { ...globals.keypress, value: Object.keys(input.keys).join(",") };
-    globals.click = { ...globals.click, value: Object.keys(input.clicks)[0] };
+    const clickedIds = Object.keys(input.clicks);
+    globals.click = { ...globals.click, value: clickedIds[0] };
     stageVariables = deepClone(previousWorld.stageVariables);
     stageVariableValues = deepClone(stage.variableValues);
     ctx = { globals, characters, stageVariables, stage: { variableValues: stageVariableValues } };
@@ -1102,7 +1147,17 @@ export default function WorldOperator(
       if (!actor) {
         continue; // deleted by another actor's rule this tick
       }
+      // Clicked Actor can only name one of several actors clicked since the
+      // last tick. While a clicked actor's rules run it names that actor, so
+      // a click rule that puts Clicked Actor somewhere stores the actor that
+      // was clicked. Every other actor sees the first one clicked.
+      if (clickedIds.length > 1) {
+        globals.click.value = input.clicks[id] ? id : clickedIds[0];
+      }
       ActorOperator(actor).tickAllRules();
+    }
+    if (clickedIds.length > 1) {
+      globals.click.value = clickedIds[0];
     }
 
     const evaluatedSomeRule = Object.values(evaluatedRuleDetails).some((actorRuleDetails) =>
