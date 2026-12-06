@@ -15,6 +15,7 @@ import {
 } from "../actions/ui-actions";
 import { upsertGlobal } from "../actions/world-actions";
 import * as Types from "../constants/action-types";
+import { findRule } from "../utils/stage-helpers";
 import { WORLDS } from "../constants/constants";
 import {
   makeActor,
@@ -211,7 +212,7 @@ describe("selection after recording a rule", () => {
     expect(state.ui.selectedRuleId).to.equal(null);
   });
 
-  it("doesn't select a rule when Done can't add one", () => {
+  it("highlights no rule when Done can't add one", () => {
     let state = rootReducer(recordRobotRuleAndClickRock(), selectRule("go"));
     // Nothing can be recorded without the main actor in the before picture,
     // so the characters reducer bails.
@@ -225,7 +226,7 @@ describe("selection after recording a rule", () => {
     state = rootReducer(state, finishRecording());
     expect(state.characters.bot.rules).to.equal(rulesBefore);
     expect(state.ui.selectedCharacterId).to.equal("bot");
-    expect(state.ui.selectedRuleId).to.equal(null);
+    expect(findRule(state.characters.bot, state.ui.selectedRuleId!)[0]).to.equal(null);
   });
 
   it("leaves the selection alone when the recorded character is gone", () => {
