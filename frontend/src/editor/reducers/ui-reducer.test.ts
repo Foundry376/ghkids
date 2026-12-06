@@ -2,7 +2,7 @@ import { expect } from "chai";
 import { EditorState, Rule, RuleTreeEventItem } from "../../types";
 import { cancelRecording, finishRecording } from "../actions/recording-actions";
 import { advanceGameState } from "../actions/stage-actions";
-import { select, selectStageId } from "../actions/ui-actions";
+import { select, selectRule, selectStageId } from "../actions/ui-actions";
 import { upsertGlobal } from "../actions/world-actions";
 import * as Types from "../constants/action-types";
 import { WORLDS } from "../constants/constants";
@@ -136,6 +136,31 @@ describe("selection after recording a rule", () => {
   it("shows the rule's character after Cancel", () => {
     const state = rootReducer(recordRobotRuleAndClickRock(), cancelRecording());
     expect(state.ui.selectedCharacterId).to.equal("bot");
+    expect(state.ui.selectedRuleId).to.equal(null);
+  });
+
+  it("doesn't select a rule when Done can't add one", () => {
+    let state = rootReducer(recordRobotRuleAndClickRock(), selectRule("go"));
+    // Nothing can be recorded without the main actor in the before picture,
+    // so the characters reducer bails.
+    const { beforeWorld } = state.recording;
+    const stage = { ...beforeWorld.stages.level1, actors: { rock } };
+    state = {
+      ...state,
+      recording: { ...state.recording, beforeWorld: { ...beforeWorld, stages: { level1: stage } } },
+    };
+    const rulesBefore = state.characters.bot.rules;
+    state = rootReducer(state, finishRecording());
+    expect(state.characters.bot.rules).to.equal(rulesBefore);
+    expect(state.ui.selectedCharacterId).to.equal("bot");
+    expect(state.ui.selectedRuleId).to.equal(null);
+  });
+
+  it("leaves the selection alone when the recorded character is gone", () => {
+    let state = recordRobotRuleAndClickRock();
+    state = { ...state, recording: { ...state.recording, characterId: "ghost" } };
+    state = rootReducer(state, finishRecording());
+    expect(state.ui.selectedCharacterId).to.equal("rock");
     expect(state.ui.selectedRuleId).to.equal(null);
   });
 

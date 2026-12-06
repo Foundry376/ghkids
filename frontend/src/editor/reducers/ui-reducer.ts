@@ -5,7 +5,7 @@ import { Actions } from "../actions";
 import * as Types from "../constants/action-types";
 import { TOOLS, WORLDS } from "../constants/constants";
 import { getCurrentStageForWorld } from "../utils/selectors";
-import { buildActorSelection } from "../utils/stage-helpers";
+import { buildActorSelection, findRule } from "../utils/stage-helpers";
 import initialState from "./initial-state";
 
 /**
@@ -26,6 +26,25 @@ export function withSelectionOnCurrentLevel(state: EditorState): EditorState {
   const actorIds = selection.actorIds.filter((id) => stage.actors[id]);
   const selectedActors = actorIds.length ? { ...selection, stageId: stage.id, actorIds } : null;
   return Object.assign({}, state, { ui: Object.assign({}, state.ui, { selectedActors }) });
+}
+
+/**
+ * After Done, select the rule the recording added (the Rules list scrolls the
+ * selected rule into view, ready to rename). Runs on the state after the
+ * reducers, so it only selects the rule if the characters reducer really
+ * added it: a recording that couldn't be saved leaves no rule selected.
+ */
+export function withRecordedRuleSelected(state: EditorState, action: Actions): EditorState {
+  if (action.type !== Types.FINISH_RECORDING) {
+    return state;
+  }
+  const character = state.ui.selectedCharacterId && state.characters[state.ui.selectedCharacterId];
+  if (!character || !findRule(character, action.newRuleId)[0]) {
+    return state;
+  }
+  return Object.assign({}, state, {
+    ui: Object.assign({}, state.ui, { selectedRuleId: action.newRuleId }),
+  });
 }
 
 export default function uiReducer(
@@ -49,22 +68,21 @@ export default function uiReducer(
     case Types.FINISH_RECORDING: {
       // Clicking actors in the before/after pictures selects their characters,
       // so go back to the character the rule belongs to and select the rule,
-      // so it can be named right away.
+      // so it can be named right away. A new rule is selected by
+      // withRecordedRuleSelected, once it's really been added.
       const { characterId, ruleId } = entireState.recording;
       const next = Object.assign({}, state, {
         selectedToolId: TOOLS.POINTER,
         selectedActors: null,
       });
-      if (!characterId) {
+      if (!characterId || !entireState.characters[characterId]) {
         return next;
       }
       // Editing a check records "<ruleId>-check"; the rule list shows the
       // rule that owns the check.
-      const editedRuleId = ruleId ? ruleId.replace(/-check$/, "") : null;
-      const newRuleId = action.type === Types.FINISH_RECORDING ? action.newRuleId : null;
       return Object.assign(next, {
         selectedCharacterId: characterId,
-        selectedRuleId: editedRuleId ?? newRuleId,
+        selectedRuleId: ruleId ? ruleId.replace(/-check$/, "") : null,
       });
     }
     case Types.SELECT_TOOL_ID:
