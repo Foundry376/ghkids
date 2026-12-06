@@ -18,6 +18,7 @@ import {
 } from "../../actions/world-actions";
 import { TOOLS } from "../../constants/constants";
 import { getCurrentStageForWorld } from "../../utils/selectors";
+import { withUndoMergeKey } from "../../utils/undo-redo";
 import { findRules, FindRulesResult, ruleUsesVariable } from "../../utils/stage-helpers";
 import Sprite from "../sprites/sprite";
 import AddVariableButton, { VariablesSubTab } from "./add-variable-button";
@@ -411,27 +412,37 @@ export const ContainerPaneVariables = ({
     setPendingDelete(null);
   };
 
-  const _onChangeVarDefinition = (id: string, changes: Partial<Character["variables"][0]>) => {
+  const _onChangeVarDefinition = (
+    id: string,
+    changes: Partial<Character["variables"][0]>,
+    undoMergeKey?: string,
+  ) => {
     dispatch(
-      upsertCharacter(character.id, {
-        variables: {
-          [id]: changes,
-        },
-      }),
+      withUndoMergeKey(
+        upsertCharacter(character.id, {
+          variables: {
+            [id]: changes,
+          },
+        }),
+        undoMergeKey,
+      ),
     );
   };
 
-  const _onChangeVarValue = (id: string, value: string | undefined) => {
+  const _onChangeVarValue = (id: string, value: string | undefined, undoMergeKey?: string) => {
     if (!selectedActors) {
-      _onChangeVarDefinition(id, { defaultValue: value });
+      _onChangeVarDefinition(id, { defaultValue: value }, undoMergeKey);
       return;
     }
     dispatch(
-      changeActors(selectedActors, {
-        variableValues: {
-          [id]: value,
-        },
-      }),
+      withUndoMergeKey(
+        changeActors(selectedActors, {
+          variableValues: {
+            [id]: value,
+          },
+        }),
+        undoMergeKey,
+      ),
     );
   };
 
@@ -441,8 +452,14 @@ export const ContainerPaneVariables = ({
     dispatch(upsertGlobal(world.id, globalId, changes));
   };
 
-  const _onChangeGlobalValue = (globalId: string, value: string | undefined) => {
-    dispatch(upsertGlobal(levelTargetWorld.id, globalId, { value }));
+  const _onChangeGlobalValue = (
+    globalId: string,
+    value: string | undefined,
+    undoMergeKey?: string,
+  ) => {
+    dispatch(
+      withUndoMergeKey(upsertGlobal(levelTargetWorld.id, globalId, { value }), undoMergeKey),
+    );
   };
 
   const _onClickGlobal = (globalId: string, event: React.MouseEvent) => {
@@ -468,10 +485,17 @@ export const ContainerPaneVariables = ({
     }
   };
 
-  const _onChangeStageVariableValue = (stageVariableId: string, value: string | undefined) => {
+  const _onChangeStageVariableValue = (
+    stageVariableId: string,
+    value: string | undefined,
+    undoMergeKey?: string,
+  ) => {
     if (!levelTargetStage) return;
     dispatch(
-      setStageVariableValue(levelTargetWorld.id, levelTargetStage.id, stageVariableId, value),
+      withUndoMergeKey(
+        setStageVariableValue(levelTargetWorld.id, levelTargetStage.id, stageVariableId, value),
+        undoMergeKey,
+      ),
     );
   };
 

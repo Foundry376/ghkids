@@ -1,7 +1,6 @@
 // @ts-expect-error - no type definitions available
 import { Delta, DiffPatcher } from "jsondiffpatch/src/diffpatcher";
 import { EditorState } from "../../types";
-import * as Types from "../constants/action-types";
 import { deepClone } from "./utils";
 
 const PERFORM_UNDO = "PERFORM_UNDO";
@@ -17,10 +16,7 @@ type PushStackAction = {
   type: typeof PUSH_STACK;
   triggeringActionType: string;
   diff: Delta;
-  /**
-   * The edit continues the one on top of the undo stack (another keystroke
-   * setting the same value), so `diff` covers both and replaces the top entry.
-   */
+  /** The diff covers the step on top of the stack too, so it replaces it. */
   replaceTop?: boolean;
 };
 
@@ -171,17 +167,10 @@ export const undoRedoReducerFactory = ({
         return state;
       }
       const diff = diffByApplyingOptions(pushAction.diff, { trackedKeys });
-      if (pushAction.replaceTop) {
-        // Typing the value back to what it was leaves nothing to undo.
-        const below = state.undoStack.slice(0, -1);
-        return Object.assign({}, state, {
-          undoStack: diff ? [...below, diff] : below,
-          redoStack: [],
-        });
-      }
       if (diff) {
+        const kept = pushAction.replaceTop ? state.undoStack.slice(0, -1) : state.undoStack;
         return Object.assign({}, state, {
-          undoStack: [...state.undoStack, diff].slice(-MAX_UNDO_STEPS),
+          undoStack: [...kept, diff].slice(-MAX_UNDO_STEPS),
           redoStack: [],
         });
       }
@@ -194,59 +183,23 @@ export const undoRedoReducerFactory = ({
 import { Middleware } from "redux";
 
 /**
- * Identifies edits that set one value: a World or Level variable, the selected
- * actors' variable, or a character variable's default. Typing into a value box
- * saves on every keystroke, and these let the keystrokes share one undo step.
- * Returns null for every other action.
+ * Labels an edit so that a run of edits with the same label, with nothing else
+ * in between, makes one undo step. A text box that saves on every keystroke
+ * labels each save with its own name, so undoing "125" takes one Undo.
  */
-export function valueEditKey(action: { type: string }): string | null {
-  const a = action as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const onlyKey = (obj: unknown) => {
-    const keys = obj && typeof obj === "object" ? Object.keys(obj) : [];
-    return keys.length === 1 ? keys[0] : null;
-  };
-
-  switch (action.type) {
-    case Types.UPSERT_GLOBAL:
-      return onlyKey(a.changes) === "value" ? `global:${a.worldId}:${a.globalId}` : null;
-    case Types.SET_STAGE_VARIABLE_VALUE:
-      return `level:${a.worldId}:${a.stageId}:${a.stageVariableId}`;
-    case Types.UPSERT_ACTORS: {
-      const upserts: { id: string; values: Record<string, unknown> }[] = a.upserts ?? [];
-      const variableIds = upserts.map(({ values }) =>
-        onlyKey(values) === "variableValues" ? onlyKey(values.variableValues) : null,
-      );
-      if (!upserts.length || variableIds.some((id) => id === null || id !== variableIds[0])) {
-        return null;
-      }
-      const actorIds = upserts.map(({ id }) => id).sort();
-      return `actors:${a.worldId}:${a.stageId}:${actorIds.join(",")}:${variableIds[0]}`;
-    }
-    case Types.UPSERT_CHARACTER: {
-      const variableId = onlyKey(a.values) === "variables" ? onlyKey(a.values.variables) : null;
-      const field = variableId ? onlyKey(a.values.variables[variableId]) : null;
-      return field === "defaultValue" ? `default:${a.characterId}:${variableId}` : null;
-    }
-    default:
-      return null;
-  }
+export function withUndoMergeKey<T extends object>(action: T, undoMergeKey?: string): T {
+  return undoMergeKey ? { ...action, undoMergeKey } : action;
 }
 
 export const undoRedoMiddleware: Middleware = (store) => {
-  // The run of edits to one value that the top of the undo stack holds: the
-  // state before its first keystroke, and the stack entry it's stored as.
-  let run: { key: string; base: StateWithStacks; top: Delta } | null = null;
-  const entryFromTop = (depth: number) => {
-    const { undoStack } = store.getState() as StateWithStacks;
-    return undoStack[undoStack.length - 1 - depth];
-  };
+  // The labelled run the top undo step holds: the state before its first edit.
+  let run: { key: string; base: unknown; top: Delta } | null = null;
+  const top = () => (store.getState() as StateWithStacks).undoStack.slice(-1)[0];
 
   return (next) => (action) => {
-    const typedAction = action as { type: string };
+    const typedAction = action as { type: string; undoMergeKey?: string };
     if ([PERFORM_UNDO, PERFORM_REDO, PUSH_STACK].includes(typedAction.type)) {
-      if (typedAction.type !== PUSH_STACK) {
-        run = null;
-      }
+      if (typedAction.type !== PUSH_STACK) run = null;
       return next(action);
     }
 
@@ -254,11 +207,9 @@ export const undoRedoMiddleware: Middleware = (store) => {
     const result = next(action);
     const after = store.getState();
 
-    // Another keystroke setting the same value, with nothing else in between,
-    // is folded into the undo step the first keystroke made.
-    const key = valueEditKey(typedAction);
-    const continuing = !!key && run?.key === key && entryFromTop(0) === run.top;
-    const base = continuing && run ? run.base : before;
+    const key = typedAction.undoMergeKey;
+    const merging = !!key && run?.key === key && top() === run.top;
+    const base = merging && run ? run.base : before;
 
     const t = Date.now();
     const diff = patcher.diff(
@@ -268,21 +219,16 @@ export const undoRedoMiddleware: Middleware = (store) => {
     if (Date.now() - t > 50) {
       console.warn("Spent more than 50ms creating the undo/redo diff.");
     }
-    const changed = !!diff && Object.keys(diff).length > 0;
-    if (changed || continuing) {
-      // The entry that ends up on top if this edit leaves nothing to undo.
-      const entryBelow = entryFromTop(continuing ? 1 : 0);
+    const topBefore = top();
+    if (diff && Object.keys(diff).length > 0) {
       store.dispatch({
         type: "PUSH_STACK",
         triggeringActionType: typedAction.type,
-        diff: changed ? diff : undefined,
-        replaceTop: continuing,
+        diff: diff,
+        replaceTop: merging,
       });
-      const top = entryFromTop(0);
-      run = key && top && top !== entryBelow ? { key, base, top } : null;
-    } else if (!key || run?.key !== key) {
-      run = null;
     }
+    run = key && (merging || top() !== topBefore) ? { key, base, top: top() } : null;
     return result;
   };
 };

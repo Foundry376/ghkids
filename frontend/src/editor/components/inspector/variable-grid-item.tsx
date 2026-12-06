@@ -249,7 +249,11 @@ export const VariableGridItem = ({
   /** When true, values differ across multiple selected actors */
   isMixed?: boolean;
   definition: Character["variables"][0] | Global | StageVariable;
-  onChangeValue: (id: string, value: string | undefined) => void;
+  /**
+   * Typing in the value box saves every keystroke and passes `undoMergeKey`,
+   * so the keystrokes make one undo step.
+   */
+  onChangeValue: (id: string, value: string | undefined, undoMergeKey?: string) => void;
   onChangeDefinition: (id: string, partial: Partial<Character["variables"][0]>) => void;
   onClick: (id: string, event: React.MouseEvent) => void;
 }) => {
@@ -414,7 +418,9 @@ export const VariableGridItem = ({
           value={displayValue}
           inputMode={inputModeForValue(displayValue)}
           placeholder={isMixed ? "—" : undefined}
-          onChange={(e) => onChangeValue(definition.id, e.target.value)}
+          onChange={(e) =>
+            onChangeValue(definition.id, e.target.value, `variable-box:${definition.id}`)
+          }
           onDoubleClick={(e) => e.currentTarget.select()}
           onKeyDown={(e) => {
             // Each keystroke saves the value, so Enter only has to leave the
