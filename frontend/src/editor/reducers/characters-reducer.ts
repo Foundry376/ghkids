@@ -18,7 +18,7 @@ import * as Types from "../constants/action-types";
 import { extentByShiftingExtent } from "../utils/recording-helpers";
 import { getCurrentStageForWorld } from "../utils/selectors";
 import { findRule, pointByAdding, positionDeltaForAnchorChange } from "../utils/stage-helpers";
-import { deepClone, makeId } from "../utils/utils";
+import { deepClone } from "../utils/utils";
 import { CONTAINER_TYPES, FLOW_BEHAVIORS } from "../utils/world-constants";
 import initialState from "./initial-state";
 
@@ -188,7 +188,7 @@ export default function charactersReducer(
       ) as RuleTreeEventItem;
       const rulesWithinIdle: RuleTreeItem[] = idleContainer ? idleContainer.rules : rules;
 
-      rulesWithinIdle.unshift({ ...recordedRule, id: makeId("rule"), name: "Untitled Rule" });
+      rulesWithinIdle.unshift({ ...recordedRule, id: action.newRuleId, name: "Untitled Rule" });
       return u.updateIn(recording.characterId, { rules }, state);
     }
     default:

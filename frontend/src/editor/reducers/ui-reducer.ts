@@ -52,9 +52,15 @@ export default function uiReducer(
       });
     }
     case Types.FINISH_RECORDING: {
+      // A new rule goes at the top of the Rules list, which may be scrolled
+      // down. Selecting it makes the list scroll it into view when it comes
+      // back, ready to rename. Re-recording an existing rule leaves the
+      // selection alone.
+      const addedRule = !entireState.recording.ruleId;
       return Object.assign({}, state, {
         selectedToolId: TOOLS.POINTER,
         selectedActors: null,
+        selectedRuleId: addedRule ? action.newRuleId : state.selectedRuleId,
       });
     }
     case Types.SELECT_TOOL_ID:
