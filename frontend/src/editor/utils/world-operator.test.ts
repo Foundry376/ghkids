@@ -562,6 +562,53 @@ describe("world-operator integration", () => {
     });
   });
 
+  describe("a camera-follows-me rule on a game with a player on each level", () => {
+    // Recorded on Level 1's player, so the action holds that player's id.
+    const followMe = makeRule({
+      id: "follow-me",
+      mainActorId: "actor:p1",
+      actors: { "actor:p1": makeActor({ id: "actor:p1", characterId: "player" }) },
+      actions: [
+        {
+          type: "global",
+          global: "cameraFollow",
+          operation: "set",
+          value: { constant: "actor:p1" },
+        },
+      ],
+    });
+    const characters = { player: makeCharacter({ id: "player", rules: [followMe] }) };
+    const level1 = makeStage({
+      id: "stage-1",
+      actors: {
+        "actor:p1": makeActor({ id: "actor:p1", characterId: "player", position: { x: 2, y: 3 } }),
+      },
+    });
+    const level2 = makeStage({
+      id: "stage-2",
+      actors: {
+        "actor:p2": makeActor({ id: "actor:p2", characterId: "player", position: { x: 4, y: 2 } }),
+      },
+    });
+    const onLevel = (stage: typeof level1) => {
+      const world = makeWorld({ stage });
+      world.stages = { [level1.id]: level1, [level2.id]: level2 };
+      return world;
+    };
+
+    it("follows Level 1's player on Level 1", () => {
+      const result = runSimulation(onLevel(level1), characters, 1);
+      expect(result.globals.cameraFollow.value).to.equal("actor:p1");
+    });
+
+    it("follows Level 2's player on Level 2, not the one the rule was recorded on", () => {
+      const world = onLevel(level2);
+      world.globals.cameraFollow = { ...world.globals.cameraFollow, value: "actor:p1" };
+      const result = runSimulation(world, characters, 1);
+      expect(result.globals.cameraFollow.value).to.equal("actor:p2");
+    });
+  });
+
   describe("comparing actors from different places", () => {
     // Bunny's "target" variable holds a stage actor id, as it would after
     // "Put Clicked Actor into target". The rule was recorded on bunny-rec but

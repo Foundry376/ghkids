@@ -1526,6 +1526,18 @@ html {
     .value.sprite img {
       zoom: 0.6;
     }
+    // "Player on Level 2" is longer than "Player (3,3)": let it take two lines.
+    .value.sprite .actor-elsewhere {
+      display: inline-flex;
+      align-items: center;
+      max-height: 100%;
+      text-align: left;
+      white-space: normal;
+      line-height: 1.1;
+      font-size: 0.65rem;
+      font-weight: normal;
+      color: #555;
+    }
     input.value {
       cursor: text;
 
