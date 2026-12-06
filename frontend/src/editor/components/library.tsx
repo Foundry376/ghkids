@@ -260,9 +260,17 @@ export const Library: React.FC = () => {
       const character = ui.selectedCharacterId ? characters[ui.selectedCharacterId] : null;
       if (!character) return;
 
+      const { appearances, appearanceInfo } = character.spritesheet;
+      const sourceId = ui.stampToolItem.appearanceId;
       const newAppearanceId = makeId("appearance");
-      const newAppearanceData = character.spritesheet.appearances[ui.stampToolItem.appearanceId][0];
-      dispatch(createCharacterAppearance(character.id, newAppearanceId, newAppearanceData));
+      dispatch(
+        createCharacterAppearance(
+          character.id,
+          newAppearanceId,
+          appearances[sourceId][0],
+          appearanceInfo?.[sourceId],
+        ),
+      );
       if (!event.shiftKey) {
         dispatch(selectToolId(TOOLS.POINTER));
       }
@@ -359,7 +367,14 @@ export const Library: React.FC = () => {
 
     const newAppearanceId = makeId("appearance");
     const newAppearanceData = appearance ? appearance[0] : null;
-    dispatch(createCharacterAppearance(character.id, newAppearanceId, newAppearanceData));
+    dispatch(
+      createCharacterAppearance(
+        character.id,
+        newAppearanceId,
+        newAppearanceData,
+        spritesheet.appearanceInfo?.[sourceId],
+      ),
+    );
     dispatch(paintCharacterAppearance(character.id, newAppearanceId));
     setPickedAppearanceId(newAppearanceId);
   }, [ui.selectedCharacterId, characters, pickedAppearanceId, selectedActorAppearanceId, dispatch]);

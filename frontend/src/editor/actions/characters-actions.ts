@@ -1,5 +1,5 @@
 import { DeepPartial } from "redux";
-import { Character, Position, RandomRange } from "../../types";
+import { AppearanceInfo, Character, Position, RandomRange } from "../../types";
 import * as types from "../constants/action-types";
 import { DOOR_VARIABLE_IDS } from "../utils/door-constants";
 import { makeId } from "../utils/utils";
@@ -149,10 +149,16 @@ export type ActionDeleteCharacterVariable = {
   variableId: string;
 };
 
+/**
+ * Adds an appearance named "untitled". When it's a copy of another appearance,
+ * pass that appearance's info too so the copy keeps its anchor square, size and
+ * variable labels (a 2x2 copy otherwise anchors on its top-left square).
+ */
 export function createCharacterAppearance(
   characterId: string,
   newAppearanceId: string,
   newAppearanceData: string | null,
+  newAppearanceInfo?: AppearanceInfo,
 ): ActionUpsertCharacter {
   return {
     type: types.UPSERT_CHARACTER,
@@ -165,6 +171,9 @@ export function createCharacterAppearance(
           ],
         },
         appearanceNames: { [newAppearanceId]: "untitled" },
+        ...(newAppearanceData && newAppearanceInfo
+          ? { appearanceInfo: { [newAppearanceId]: newAppearanceInfo } }
+          : {}),
       },
     },
   };
