@@ -272,5 +272,5 @@ export const ConnectedActorBlock = ({
       </code>
     );
   }
-  return <span className="actor-elsewhere">Not on this level</span>;
+  return <span className="actor-elsewhere">Not on any level</span>;
 };
