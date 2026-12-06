@@ -25,6 +25,8 @@ interface StageControlsProps {
   speed: number;
   running: boolean;
   runningDirection: "forward" | "rewind";
+  /** Starts the game over from its saved start. Only the player offers it. */
+  onRestart?: () => void;
 }
 
 const StageControls: React.FC<StageControlsProps> = ({
@@ -34,6 +36,7 @@ const StageControls: React.FC<StageControlsProps> = ({
   speed,
   running,
   runningDirection,
+  onRestart,
 }) => {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerSpeedRef = useRef<number | null>(null);
@@ -129,6 +132,17 @@ const StageControls: React.FC<StageControlsProps> = ({
               <polygon points="12,1 12,13 2,7" />
               <rect x="0" y="1" width="2.5" height="12" />
             </svg>
+          </Button>
+        )}
+        {/* Restart - players can always start a finished game over from here */}
+        {onRestart && (
+          <Button
+            className="transport-btn"
+            title="Restart Game"
+            aria-label="Restart Game"
+            {...forgivingPress(onRestart, { fireOn: "press" })}
+          >
+            <i className="fa fa-refresh" style={{ fontSize: 16, width: 18 }} />
           </Button>
         )}
         {/* Stop - red, center */}

@@ -91,7 +91,15 @@ function getEvaluatedSquares(
   return evaluatedRuleDetails[evalActorId]?.[ruleId]?.squares || [];
 }
 
-const StageContainer = ({ readonly, immersive }: { readonly?: boolean; immersive?: boolean }) => {
+const StageContainer = ({
+  readonly,
+  immersive,
+  onRestart,
+}: {
+  readonly?: boolean;
+  immersive?: boolean;
+  onRestart?: () => void;
+}) => {
   const dispatch = useDispatch();
   const recording = useEditorSelector((state) => state.recording);
   const characters = useEditorSelector((state) => state.characters);
@@ -288,7 +296,13 @@ const StageContainer = ({ readonly, immersive }: { readonly?: boolean; immersive
         </div>
         {actions || <div className="recording-specifics" style={{ height: 0 }} />}
         {controls || (
-          <StageControls {...playback} dispatch={dispatch} world={world} readonly={readonly} />
+          <StageControls
+            {...playback}
+            dispatch={dispatch}
+            world={world}
+            readonly={readonly}
+            onRestart={onRestart}
+          />
         )}
         <TouchKeys worldId={world.id} characters={characters} />
       </div>
