@@ -25,7 +25,17 @@ interface StageControlsProps {
   speed: number;
   running: boolean;
   runningDirection: "forward" | "rewind";
+  /** Starts the game over from its saved start. Only the player offers it. */
+  onRestart?: () => void;
 }
+
+const ResetIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 14 14" fill="currentColor">
+    <rect x="0" y="1" width="2.5" height="12" />
+    <polygon points="8,1 8,13 3,7" />
+    <polygon points="13,1 13,13 8,7" />
+  </svg>
+);
 
 const StageControls: React.FC<StageControlsProps> = ({
   readonly,
@@ -34,6 +44,7 @@ const StageControls: React.FC<StageControlsProps> = ({
   speed,
   running,
   runningDirection,
+  onRestart,
 }) => {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerSpeedRef = useRef<number | null>(null);
@@ -83,20 +94,34 @@ const StageControls: React.FC<StageControlsProps> = ({
       <div style={{ flex: 1 }} />
 
       <div className={classNames("center transport-controls", { "is-playing": running })} data-tutorial-id="controls">
-        {/* Reset - black like the clock, distinct from rewind: jumps back fast and stops.
-            It goes back to where the run started even when the history doesn't reach that far. */}
-        {!readonly && (
+        {/* Reset - black like the clock, distinct from rewind. In the editor it jumps back
+            fast and stops; it goes back to where the run started even when the history
+            doesn't reach that far. In the player it's Restart Game: the saved start, playing
+            again. That throws away the run, so it acts on release (slide off to cancel), and
+            a mouse press doesn't focus it, so the game's Space and Enter keys can't press it. */}
+        {onRestart ? (
           <Button
-            className="transport-btn transport-black"
-            disabled={!canRewindToStart(world)}
-            {...forgivingPress(() => dispatch(rewindAllGameState(world.id)), { fireOn: "press" })}
+            className="transport-btn transport-black transport-restart"
+            title="Restart Game"
+            aria-label="Restart Game"
+            {...forgivingPress((event) => {
+              event.currentTarget.blur();
+              onRestart();
+            })}
+            onMouseDown={(event: React.MouseEvent) => event.preventDefault()}
           >
-            <svg width="18" height="18" viewBox="0 0 14 14" fill="currentColor">
-              <rect x="0" y="1" width="2.5" height="12" />
-              <polygon points="8,1 8,13 3,7" />
-              <polygon points="13,1 13,13 8,7" />
-            </svg>
+            <ResetIcon />
           </Button>
+        ) : (
+          !readonly && (
+            <Button
+              className="transport-btn transport-black"
+              disabled={!canRewindToStart(world)}
+              {...forgivingPress(() => dispatch(rewindAllGameState(world.id)), { fireOn: "press" })}
+            >
+              <ResetIcon />
+            </Button>
+          )
         )}
         {/* Rewind - green, continuous backward play */}
         {!readonly && (
