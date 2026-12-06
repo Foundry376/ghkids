@@ -664,8 +664,9 @@ html {
       align-items: center;
       gap: 3px;
 
-      // When playing/rewinding, dim non-active buttons
-      &.is-playing .transport-btn:not(.selected) {
+      // When playing/rewinding, dim non-active buttons. Stop, and the player's
+      // Restart, stay bright: they're what a kid reaches for while a game runs.
+      &.is-playing .transport-btn:not(.selected):not(.transport-red):not(.transport-restart) {
         opacity: 0.45;
 
         &:not(:disabled):hover {
