@@ -45,16 +45,26 @@ export default function uiReducer(
         selectedActors: buildActorSelection(WORLDS.AFTER, stage.id!, [actor.id!]),
       });
     }
-    case Types.CANCEL_RECORDING: {
-      return Object.assign({}, state, {
+    case Types.CANCEL_RECORDING:
+    case Types.FINISH_RECORDING: {
+      // Clicking actors in the before/after pictures selects their characters,
+      // so go back to the character the rule belongs to and select the rule,
+      // so it can be named right away.
+      const { characterId, ruleId } = entireState.recording;
+      const next = Object.assign({}, state, {
         selectedToolId: TOOLS.POINTER,
         selectedActors: null,
       });
-    }
-    case Types.FINISH_RECORDING: {
-      return Object.assign({}, state, {
-        selectedToolId: TOOLS.POINTER,
-        selectedActors: null,
+      if (!characterId) {
+        return next;
+      }
+      // Editing a check records "<ruleId>-check"; the rule list shows the
+      // rule that owns the check.
+      const editedRuleId = ruleId ? ruleId.replace(/-check$/, "") : null;
+      const newRuleId = action.type === Types.FINISH_RECORDING ? action.newRuleId : null;
+      return Object.assign(next, {
+        selectedCharacterId: characterId,
+        selectedRuleId: editedRuleId ?? newRuleId,
       });
     }
     case Types.SELECT_TOOL_ID:

@@ -10,6 +10,7 @@ import {
   RuleTreeFlowItemCheck,
 } from "../../types";
 import * as types from "../constants/action-types";
+import { makeId } from "../utils/utils";
 import { stopPlayback } from "./ui-actions";
 
 export function setupRecordingForActor({
@@ -109,11 +110,14 @@ export type ActionCancelRecording = {
 export function finishRecording(): ActionFinishRecording {
   return {
     type: types.FINISH_RECORDING,
+    newRuleId: makeId("rule"),
   };
 }
 
 export type ActionFinishRecording = {
   type: "FINISH_RECORDING";
+  // The id a newly recorded rule gets, so the Rules panel can select it.
+  newRuleId: string;
 };
 
 export function setRecordingExtent(extent: RuleExtent): ActionSetRecordingExtent {
