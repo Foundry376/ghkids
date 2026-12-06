@@ -13,6 +13,7 @@ import {
   runScenario,
   runSimulation,
 } from "./__tests__/test-fixtures";
+import { getStageCameraFollow } from "./builtin-stage-variables";
 import { DOOR_VARIABLE_IDS } from "./door-constants";
 import { getCurrentStageForWorld } from "./selectors";
 import WorldOperator, { canRewindToStart, rewindWorldToStart } from "./world-operator";
@@ -518,7 +519,7 @@ describe("world-operator integration", () => {
       ]);
     });
 
-    it("stores the clicked copy's id when a rule puts Clicked Actor into a global", () => {
+    it("stores the clicked copy's id when a rule puts Clicked Actor into a variable", () => {
       // Every copy runs this, including ones that weren't clicked.
       const followClicked = makeRule({
         id: "follow-clicked",
@@ -526,8 +527,8 @@ describe("world-operator integration", () => {
         actors: dropOnClick.actors,
         actions: [
           {
-            type: "global",
-            global: "cameraFollow",
+            type: "stageVariable",
+            stageVariable: "cameraFollow",
             operation: "set",
             value: { globalId: "click" },
           },
@@ -539,17 +540,17 @@ describe("world-operator integration", () => {
         1,
         [makeInput({ clicks: [recordedId] })],
       );
-      expect(result.globals.cameraFollow.value).to.equal(recordedId);
+      expect(result.stages["stage-1"].variableValues.cameraFollow).to.equal(recordedId);
     });
 
-    it("stores the matched copy's id when a rule puts itself into a global", () => {
+    it("stores the matched copy's id when a rule puts itself into a variable", () => {
       const followMe = makeRule({
         ...dropOnClick,
         id: "follow-me",
         actions: [
           {
-            type: "global",
-            global: "cameraFollow",
+            type: "stageVariable",
+            stageVariable: "cameraFollow",
             operation: "set",
             value: { constant: recordedId },
           },
@@ -558,7 +559,7 @@ describe("world-operator integration", () => {
       const result = runSimulation(world, { slot: { ...characters.slot, rules: [followMe] } }, 1, [
         makeInput({ clicks: ["actor:slot-c"] }),
       ]);
-      expect(result.globals.cameraFollow.value).to.equal("actor:slot-c");
+      expect(result.stages["stage-1"].variableValues.cameraFollow).to.equal("actor:slot-c");
     });
   });
 
@@ -570,8 +571,8 @@ describe("world-operator integration", () => {
       actors: { "actor:p1": makeActor({ id: "actor:p1", characterId: "player" }) },
       actions: [
         {
-          type: "global",
-          global: "cameraFollow",
+          type: "stageVariable",
+          stageVariable: "cameraFollow",
           operation: "set",
           value: { constant: "actor:p1" },
         },
@@ -598,14 +599,86 @@ describe("world-operator integration", () => {
 
     it("follows Level 1's player on Level 1", () => {
       const result = runSimulation(onLevel(level1), characters, 1);
-      expect(result.globals.cameraFollow.value).to.equal("actor:p1");
+      expect(result.stages[level1.id].variableValues.cameraFollow).to.equal("actor:p1");
     });
 
     it("follows Level 2's player on Level 2, not the one the rule was recorded on", () => {
-      const world = onLevel(level2);
-      world.globals.cameraFollow = { ...world.globals.cameraFollow, value: "actor:p1" };
+      const result = runSimulation(onLevel(level2), characters, 1);
+      expect(result.stages[level2.id].variableValues.cameraFollow).to.equal("actor:p2");
+      // Each level has its own: the rule on Level 2 leaves Level 1's alone.
+      expect(result.stages[level1.id].variableValues.cameraFollow).to.equal("");
+    });
+
+    it("points this level's camera for a rule from when Camera Follow was a World variable", () => {
+      const oldRule = makeRule({
+        ...followMe,
+        actions: [
+          {
+            type: "global",
+            global: "cameraFollow",
+            operation: "set",
+            value: { constant: "actor:p1" },
+          },
+        ],
+      });
+      const result = runSimulation(
+        onLevel(level2),
+        { player: makeCharacter({ id: "player", rules: [oldRule] }) },
+        1,
+      );
+      expect(result.stages[level2.id].variableValues.cameraFollow).to.equal("actor:p2");
+      expect(result.globals.cameraFollow).to.equal(undefined);
+    });
+  });
+
+  describe("Camera Follow when the game changes level", () => {
+    // A key switches to Level 2. Each level's camera follows its own player,
+    // and no rule says anything about the camera.
+    const goToLevel2 = makeRule({
+      id: "go-to-level-2",
+      mainActorId: "actor:p1",
+      actors: { "actor:p1": makeActor({ id: "actor:p1", characterId: "player" }) },
+      actions: [
+        {
+          type: "global",
+          global: "selectedStageId",
+          operation: "set",
+          value: { constant: "stage-2" },
+        },
+      ],
+    });
+    const characters = { player: makeCharacter({ id: "player", rules: [goToLevel2] }) };
+
+    it("follows the new level's own actor", () => {
+      const level1 = makeStage({
+        id: "stage-1",
+        actors: {
+          "actor:p1": makeActor({
+            id: "actor:p1",
+            characterId: "player",
+            position: { x: 2, y: 3 },
+          }),
+        },
+        variableValues: { cameraFollow: "actor:p1" },
+      });
+      const level2 = makeStage({
+        id: "stage-2",
+        actors: {
+          "actor:p2": makeActor({
+            id: "actor:p2",
+            characterId: "player",
+            position: { x: 4, y: 2 },
+          }),
+        },
+        variableValues: { cameraFollow: "actor:p2" },
+      });
+      const world = makeWorld({ stage: level1 });
+      world.stages = { [level1.id]: level1, [level2.id]: level2 };
+
       const result = runSimulation(world, characters, 1);
-      expect(result.globals.cameraFollow.value).to.equal("actor:p2");
+      const current = getCurrentStageForWorld(result)!;
+      expect(current.id).to.equal("stage-2");
+      expect(getStageCameraFollow(current)).to.equal("actor:p2");
     });
   });
 
@@ -852,9 +925,17 @@ describe("world-operator integration", () => {
       door: makeCharacter({ id: "door", kind: "door" }),
     };
 
-    function playThroughDoorTo(destStage: string) {
+    function playThroughDoorTo(
+      destStage: string,
+      camera: {
+        level1?: string;
+        level2?: string;
+        level2Actors?: World["stages"][""]["actors"];
+      } = {},
+    ) {
       const start = makeStage({
         id: "level-1",
+        variableValues: { cameraFollow: camera.level1 ?? "" },
         actors: {
           hero: makeActor({ id: "hero", characterId: "hero", position: { x: 1, y: 1 } }),
           door: makeActor({
@@ -873,12 +954,53 @@ describe("world-operator integration", () => {
         ...makeWorld({ stage: start }),
         stages: {
           "level-1": start,
-          "level-2": makeStage({ id: "level-2", actors: {} }),
+          "level-2": makeStage({
+            id: "level-2",
+            actors: camera.level2Actors ?? {},
+            variableValues: { cameraFollow: camera.level2 ?? "" },
+          }),
           "level-3": makeStage({ id: "level-3", actors: {} }),
         },
       };
       return runSimulation(world, characters, 1);
     }
+
+    it("takes the camera through the door with the actor it follows", () => {
+      const played = playThroughDoorTo("level-2", { level1: "hero" });
+      expect(played.stages["level-2"].variableValues.cameraFollow).to.equal("hero");
+
+      // Going back undoes it.
+      const rewound = rewindWorldToStart(played, characters);
+      expect(rewound.stages["level-2"].variableValues.cameraFollow).to.equal("");
+    });
+
+    it("also replaces a Camera Follow that names an actor the level doesn't have", () => {
+      const played = playThroughDoorTo("level-2", { level1: "hero", level2: "actor:gone" });
+      expect(played.stages["level-2"].variableValues.cameraFollow).to.equal("hero");
+    });
+
+    it("switches the other level's camera to the arriving actor, even from one of its own", () => {
+      const played = playThroughDoorTo("level-2", {
+        level1: "hero",
+        level2: "guard",
+        level2Actors: {
+          guard: makeActor({ id: "guard", characterId: "door", position: { x: 1, y: 1 } }),
+        },
+      });
+      expect(played.stages["level-2"].variableValues.cameraFollow).to.equal("hero");
+
+      // Going back puts the other level's camera back on its own actor.
+      const rewound = rewindWorldToStart(played, characters);
+      expect(rewound.stages["level-2"].variableValues.cameraFollow).to.equal("guard");
+      const stepped = WorldOperator(played, characters).untick() as World;
+      expect(stepped.stages["level-2"].variableValues.cameraFollow).to.equal("guard");
+      expect(stepped.stages["level-1"].actors.hero).to.exist;
+    });
+
+    it("leaves the other level's camera alone for an actor the camera doesn't follow", () => {
+      const played = playThroughDoorTo("level-2", { level1: "" });
+      expect(played.stages["level-2"].variableValues.cameraFollow).to.equal("");
+    });
 
     it("goes to the level of the door the hero went through", () => {
       const played = playThroughDoorTo("level-3");
