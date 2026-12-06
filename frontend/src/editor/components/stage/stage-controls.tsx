@@ -146,6 +146,9 @@ const StageControls: React.FC<StageControlsProps> = ({
               event.currentTarget.blur();
               onRestart();
             })}
+            // A mouse press never focuses it, so a press cancelled by sliding
+            // off doesn't leave it focused for the game's Space and Enter keys.
+            onMouseDown={(event: React.MouseEvent) => event.preventDefault()}
           >
             <i className="fa fa-refresh" style={{ fontSize: 16, width: 18 }} />
           </Button>
