@@ -6,7 +6,7 @@ import { makeRequest } from "../../../helpers/api";
 import { Actor, Character, Characters, EditorState } from "../../../types";
 
 import { adjustForAppearanceAnchorChange, changeCharacterAppearanceName, upsertCharacter } from "../../actions/characters-actions";
-import { paintCharacterAppearance } from "../../actions/ui-actions";
+import { cancelPainting, paintCharacterAppearance } from "../../actions/ui-actions";
 import { isTextInput, makeId } from "../../utils/utils";
 
 import AIModal, { AIMode } from "./ai-modal";
@@ -234,7 +234,7 @@ const PaintContainer: React.FC = () => {
 
   const handleClose = useCallback(() => {
     forgetSpriteName();
-    reduxDispatch(paintCharacterAppearance(null));
+    reduxDispatch(cancelPainting());
   }, [reduxDispatch, forgetSpriteName]);
 
   const saveAndClose = useCallback((generatedSpriteName?: string) => {

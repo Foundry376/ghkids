@@ -2,6 +2,7 @@ import { DeepPartial, Dispatch } from "redux";
 import { Actions } from ".";
 import { ActorSelection, EditorState } from "../../types";
 import * as types from "../constants/action-types";
+import { deleteCharacter } from "./characters-actions";
 
 export function selectToolId(toolId: string) {
   return (dispatch: Dispatch<Actions>) => {
@@ -89,6 +90,46 @@ export function paintCharacterAppearance(characterId: string | null, appearanceI
   };
 }
 
+/**
+ * Opens the paint editor on a character that was just created, and selects it
+ * so the Library, Appearances and Rules panels show the character being drawn
+ * rather than the one that was selected before.
+ */
+export function paintNewCharacter(characterId: string) {
+  return (dispatch: Dispatch<Actions>, getState: () => EditorState) => {
+    const { selectedCharacterId, selectedActors } = getState().ui;
+    dispatch(select(characterId, null));
+    dispatch(stopPlayback());
+    dispatch({
+      type: types.UPDATE_PAINTING_STATE,
+      characterId,
+      appearanceId: "idle",
+      newCharacter: { characterId: selectedCharacterId, actors: selectedActors },
+    });
+  };
+}
+
+/**
+ * Closes the paint editor without saving. If it was opened on a brand-new
+ * character that hasn't been saved yet, the character is removed again so
+ * Cancel doesn't leave an "untitled" character in the Library, and the
+ * selection goes back to what it was.
+ */
+export function cancelPainting() {
+  return (dispatch: Dispatch<Actions>, getState: () => EditorState) => {
+    const { characterId, newCharacter } = getState().ui.paint;
+    dispatch(stopPlayback());
+    dispatch({ type: types.UPDATE_PAINTING_STATE, characterId: null, appearanceId: null });
+    if (newCharacter && characterId) {
+      dispatch(deleteCharacter(characterId));
+      const before = newCharacter.characterId;
+      if (before && getState().characters[before]) {
+        dispatch(select(before, newCharacter.actors));
+      }
+    }
+  };
+}
+
 export function pickConditionValueFromKeyboard(
   open: boolean,
   initialKey: string | null,
@@ -162,6 +203,7 @@ export type ActionUpdatePaintingState = {
   type: "UPDATE_PAINTING_STATE";
   characterId: string | null;
   appearanceId: string | null | undefined;
+  newCharacter?: EditorState["ui"]["paint"]["newCharacter"];
 };
 
 export type ActionUpdateKeypickerState = {

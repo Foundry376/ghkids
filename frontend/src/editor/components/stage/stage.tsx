@@ -27,6 +27,7 @@ import {
 } from "../../actions/stage-actions";
 import {
   paintCharacterAppearance,
+  paintNewCharacter,
   select,
   selectToolId,
   selectToolItem,
@@ -1103,7 +1104,7 @@ export const Stage = ({
           { character: action.values as Character, initialValues: { position: { x, y } } },
         ]),
       );
-      dispatch(paintCharacterAppearance(newCharacterId, "idle"));
+      dispatch(paintNewCharacter(newCharacterId));
     }
   };
 
