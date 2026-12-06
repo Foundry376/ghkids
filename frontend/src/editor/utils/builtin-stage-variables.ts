@@ -56,7 +56,9 @@ export const BUILTIN_STAGE_VARIABLES: Record<string, StageVariable> = {
     type: "background",
   },
   // The actor this level's camera keeps in view while the game plays. Each
-  // level has its own, so switching levels follows that level's player.
+  // level has its own, so switching levels follows that level's player. When
+  // a door takes the followed actor to another level, that level's camera
+  // follows it there (see "teleport" in world-operator).
   [BUILTIN_STAGE_VARIABLE_IDS.cameraFollow]: {
     id: "cameraFollow",
     name: "Camera Follow",

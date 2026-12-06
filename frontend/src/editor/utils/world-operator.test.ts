@@ -979,13 +979,22 @@ describe("world-operator integration", () => {
       expect(played.stages["level-2"].variableValues.cameraFollow).to.equal("hero");
     });
 
-    it("keeps the other level's camera on an actor of its own", () => {
+    it("switches the other level's camera to the arriving actor, even from one of its own", () => {
       const played = playThroughDoorTo("level-2", {
         level1: "hero",
         level2: "guard",
-        level2Actors: { guard: makeActor({ id: "guard", characterId: "door" }) },
+        level2Actors: {
+          guard: makeActor({ id: "guard", characterId: "door", position: { x: 1, y: 1 } }),
+        },
       });
-      expect(played.stages["level-2"].variableValues.cameraFollow).to.equal("guard");
+      expect(played.stages["level-2"].variableValues.cameraFollow).to.equal("hero");
+
+      // Going back puts the other level's camera back on its own actor.
+      const rewound = rewindWorldToStart(played, characters);
+      expect(rewound.stages["level-2"].variableValues.cameraFollow).to.equal("guard");
+      const stepped = WorldOperator(played, characters).untick() as World;
+      expect(stepped.stages["level-2"].variableValues.cameraFollow).to.equal("guard");
+      expect(stepped.stages["level-1"].actors.hero).to.exist;
     });
 
     it("leaves the other level's camera alone for an actor the camera doesn't follow", () => {

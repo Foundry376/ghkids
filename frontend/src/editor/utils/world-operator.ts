@@ -896,14 +896,9 @@ export default function WorldOperator(
                 position: { x: destX, y: destY },
               };
               crossStageActorsForDestStage[destStageId][stageActor.id] = teleported;
-              // The camera goes through the door with the actor it follows,
-              // unless the other level's camera follows an actor of its own.
-              const destFollow =
-                crossStageCameraFollow[destStageId] ?? getStageCameraFollow(destStage);
-              if (
-                getStageCameraFollow({ variableValues: stageVariableValues }) === stageActor.id &&
-                !crossStageActorsForDestStage[destStageId][destFollow]
-              ) {
+              // The camera follows its actor through doors: the other level's
+              // camera follows it there, whatever that level followed before.
+              if (getStageCameraFollow({ variableValues: stageVariableValues }) === stageActor.id) {
                 crossStageCameraFollow[destStageId] = stageActor.id;
               }
               delete actors[stageActor.id];
