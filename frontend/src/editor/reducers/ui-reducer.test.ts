@@ -136,19 +136,26 @@ describe("creating a character with Library +", () => {
     state = run(state, createCharacter("new"));
     state = run(state, paintNewCharacter("new"));
     expect(state.ui.selectedCharacterId).to.equal("new");
-    expect(state.ui.paint).to.deep.equal({
-      characterId: "new",
-      appearanceId: "idle",
-      newCharacter: true,
-    });
+    expect(state.ui.paint.characterId).to.equal("new");
+    expect(state.ui.paint.appearanceId).to.equal("idle");
   });
 
-  it("removes the new character again on Cancel", () => {
-    let state = run(makeState(), createCharacter("new"));
+  it("removes the new character again on Cancel, and selects what was selected before", () => {
+    let state = run(makeState(), selectOn("level1", ["robot"]));
+    const selectionBefore = state.ui.selectedActors;
+    state = run(state, createCharacter("new"));
     state = run(state, paintNewCharacter("new"));
     state = run(state, cancelPainting());
     expect(state.characters.new).to.equal(undefined);
     expect(state.ui.paint.characterId).to.equal(null);
+    expect(state.ui.selectedCharacterId).to.equal("bot");
+    expect(state.ui.selectedActors).to.deep.equal(selectionBefore);
+  });
+
+  it("leaves nothing selected after Cancel if nothing was selected before", () => {
+    let state = run(makeState(), createCharacter("new"));
+    state = run(state, paintNewCharacter("new"));
+    state = run(state, cancelPainting());
     expect(state.ui.selectedCharacterId).to.equal(null);
   });
 

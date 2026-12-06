@@ -96,14 +96,15 @@ export function paintCharacterAppearance(characterId: string | null, appearanceI
  * rather than the one that was selected before.
  */
 export function paintNewCharacter(characterId: string) {
-  return (dispatch: Dispatch<Actions>) => {
+  return (dispatch: Dispatch<Actions>, getState: () => EditorState) => {
+    const { selectedCharacterId, selectedActors } = getState().ui;
     dispatch(select(characterId, null));
     dispatch(stopPlayback());
     dispatch({
       type: types.UPDATE_PAINTING_STATE,
       characterId,
       appearanceId: "idle",
-      newCharacter: true,
+      newCharacter: { characterId: selectedCharacterId, actors: selectedActors },
     });
   };
 }
@@ -111,7 +112,8 @@ export function paintNewCharacter(characterId: string) {
 /**
  * Closes the paint editor without saving. If it was opened on a brand-new
  * character that hasn't been saved yet, the character is removed again so
- * Cancel doesn't leave an "untitled" character in the Library.
+ * Cancel doesn't leave an "untitled" character in the Library, and the
+ * selection goes back to what it was.
  */
 export function cancelPainting() {
   return (dispatch: Dispatch<Actions>, getState: () => EditorState) => {
@@ -120,6 +122,10 @@ export function cancelPainting() {
     dispatch({ type: types.UPDATE_PAINTING_STATE, characterId: null, appearanceId: null });
     if (newCharacter && characterId) {
       dispatch(deleteCharacter(characterId));
+      const before = newCharacter.characterId;
+      if (before && getState().characters[before]) {
+        dispatch(select(before, newCharacter.actors));
+      }
     }
   };
 }
@@ -197,7 +203,7 @@ export type ActionUpdatePaintingState = {
   type: "UPDATE_PAINTING_STATE";
   characterId: string | null;
   appearanceId: string | null | undefined;
-  newCharacter?: boolean;
+  newCharacter?: EditorState["ui"]["paint"]["newCharacter"];
 };
 
 export type ActionUpdateKeypickerState = {
