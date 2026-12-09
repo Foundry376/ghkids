@@ -4,6 +4,9 @@ import {
   characterIdsFrontFirst,
   cloneCharacter,
   highlightedAppearanceId,
+  labelableVariables,
+  labelVariableValue,
+  variableOverlayForAppearance,
 } from "./character-helpers";
 import { sortActorIdsByTickOrder } from "./stage-helpers";
 
@@ -147,6 +150,79 @@ describe("highlightedAppearanceId", () => {
     expect(highlightedAppearanceId(spritesheet, "deleted", "up")).to.equal("up");
     expect(highlightedAppearanceId(spritesheet, "deleted", "other")).to.equal(null);
     expect(highlightedAppearanceId(spritesheet, null, null)).to.equal(null);
+  });
+});
+
+describe("labelableVariables and labelVariableValue", () => {
+  const ball = makeBall();
+  const placed = { ...actor("a1", "ball", 3), position: { x: 3, y: 5 }, variableValues: { "var-speed": "4" } };
+
+  it("lists the character's variables, then Horizontal and Vertical", () => {
+    expect(labelableVariables(ball)).to.deep.equal([
+      { id: "var-speed", name: "Speed" },
+      { id: "x", name: "Horizontal" },
+      { id: "y", name: "Vertical" },
+    ]);
+  });
+
+  it("reads Horizontal and Vertical from the actor's position", () => {
+    expect(labelVariableValue(ball, placed, "x")).to.equal("3");
+    expect(labelVariableValue(ball, placed, "y")).to.equal("5");
+    expect(labelVariableValue(ball, null, "x")).to.equal("");
+  });
+
+  it("reads the actor's value, or the variable's default without an actor", () => {
+    expect(labelVariableValue(ball, placed, "var-speed")).to.equal("4");
+    expect(labelVariableValue(ball, null, "var-speed")).to.equal("1");
+  });
+});
+
+describe("variableOverlayForAppearance", () => {
+  const square = { anchor: { x: 0, y: 0 }, width: 1, height: 1, filled: { "0,0": true } };
+  const labeled = {
+    showVariables: false,
+    visibleVariables: {},
+    spriteLabels: {
+      letter: { rect: { x: 10, y: 10, width: 20, height: 20 }, color: "rgba(0,0,0,255)" },
+    },
+  };
+  const turnedOff = { showVariables: false, visibleVariables: {}, spriteLabels: {} };
+  // Saved before labels existed: every drawing stored an empty overlay.
+  const olderEmpty = { showVariables: false, visibleVariables: {} };
+
+  const spritesheet = {
+    appearances: { closed: ["a"], open: ["b"], crushed: ["c"], hidden: ["d"] },
+    appearanceNames: { closed: "Closed", open: "Open", crushed: "Crushed", hidden: "Hidden" },
+    appearanceInfo: {
+      closed: { ...square, variableOverlay: labeled },
+      open: { ...square, variableOverlay: olderEmpty },
+      hidden: { ...square, variableOverlay: turnedOff },
+    },
+  };
+
+  it("uses an appearance's own labels", () => {
+    expect(variableOverlayForAppearance(spritesheet, "closed")).to.deep.equal({
+      overlay: labeled,
+      inherited: false,
+    });
+  });
+
+  it("shows the labels of the first set-up appearance on one that was never set up", () => {
+    expect(variableOverlayForAppearance(spritesheet, "crushed")).to.deep.equal({
+      overlay: labeled,
+      inherited: true,
+    });
+    expect(variableOverlayForAppearance(spritesheet, "open")).to.deep.equal({
+      overlay: labeled,
+      inherited: true,
+    });
+  });
+
+  it("keeps labels turned off on an appearance where they were turned off", () => {
+    expect(variableOverlayForAppearance(spritesheet, "hidden")).to.deep.equal({
+      overlay: turnedOff,
+      inherited: false,
+    });
   });
 });
 

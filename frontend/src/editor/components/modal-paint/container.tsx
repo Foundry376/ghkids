@@ -19,6 +19,7 @@ import PixelToolbar from "./pixel-toolbar";
 import { appearanceNameForNewSprite } from "./sprite-name";
 import SpriteVariablesPanel from "./sprite-variables-panel";
 import VariableOverlay from "./variable-overlay";
+import SpriteLabels from "../sprites/sprite-labels";
 
 const SAVE_ERROR_MESSAGE =
   `Sorry, an error occurred and we're unable to save your image. Did you copy/paste,` +
@@ -337,6 +338,44 @@ const PaintContainer: React.FC = () => {
   // Get current state from model
   const state = model.getState();
   const { imageData, tool, toolSize, color, undoStack, redoStack } = state;
+  const selectedLabel = state.selectedSpriteLabelId
+    ? state.spriteLabels[state.selectedSpriteLabelId]
+    : null;
+
+  // Moves or resizes the selected label box, snapping to the image's pixels.
+  const startDraggingLabel = (event: React.PointerEvent, mode: "move" | "resize") => {
+    const variableId = state.selectedSpriteLabelId;
+    if (!variableId || !selectedLabel || !imageData) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const start = { x: event.clientX, y: event.clientY, rect: selectedLabel.rect };
+    const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
+
+    const onMove = (e: PointerEvent) => {
+      const dx = Math.round((e.clientX - start.x) / state.pixelSize);
+      const dy = Math.round((e.clientY - start.y) / state.pixelSize);
+      const r = start.rect;
+      const rect =
+        mode === "move"
+          ? {
+              ...r,
+              x: clamp(r.x + dx, 0, imageData.width - r.width),
+              y: clamp(r.y + dy, 0, imageData.height - r.height),
+            }
+          : {
+              ...r,
+              width: clamp(r.width + dx, 4, imageData.width - r.x),
+              height: clamp(r.height + dy, 4, imageData.height - r.y),
+            };
+      model.updateSpriteLabel(variableId, { rect });
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   const handleOpened = useCallback(() => {
     focusRef.current?.focus();
@@ -467,9 +506,13 @@ const PaintContainer: React.FC = () => {
               <SpriteVariablesPanel
                 character={character}
                 actor={currentActor}
-                showVariables={state.showVariables}
                 visibleVariables={state.visibleVariables}
-                onToggleVariableVisibility={(id) => model.toggleVariableVisibility(id)}
+                spriteLabels={state.spriteLabels}
+                selectedSpriteLabelId={state.selectedSpriteLabelId}
+                overlayInherited={state.overlayInherited}
+                onSetDisplay={(id, display) => model.setVariableDisplay(id, display)}
+                onSelectLabel={(id) => model.selectSpriteLabel(id)}
+                onUpdateLabel={(id, changes) => model.updateSpriteLabel(id, changes)}
               />
             </div>
             <div className="canvas-arrows-flex">
@@ -526,6 +569,51 @@ const PaintContainer: React.FC = () => {
                     pixelSize={state.pixelSize}
                     imageData={state.imageData}
                   />
+                  {character && (
+                    <SpriteLabels
+                      character={character}
+                      actor={currentActor}
+                      labels={state.spriteLabels}
+                      scale={state.pixelSize}
+                    />
+                  )}
+                  {selectedLabel && (
+                    <>
+                      {/* Clicking anywhere else on the canvas goes back to drawing. */}
+                      <div
+                        style={{ position: "absolute", inset: 0 }}
+                        onPointerDown={() => model.selectSpriteLabel(null)}
+                      />
+                      <div
+                        style={{
+                          position: "absolute",
+                          left: selectedLabel.rect.x * state.pixelSize,
+                          top: selectedLabel.rect.y * state.pixelSize,
+                          width: selectedLabel.rect.width * state.pixelSize,
+                          height: selectedLabel.rect.height * state.pixelSize,
+                          outline: "2px dashed #2196f3",
+                          cursor: "move",
+                          touchAction: "none",
+                        }}
+                        onPointerDown={(e) => startDraggingLabel(e, "move")}
+                      >
+                        <div
+                          style={{
+                            position: "absolute",
+                            right: -7,
+                            bottom: -7,
+                            width: 14,
+                            height: 14,
+                            background: "#2196f3",
+                            border: "2px solid white",
+                            borderRadius: 3,
+                            cursor: "nwse-resize",
+                          }}
+                          onPointerDown={(e) => startDraggingLabel(e, "resize")}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
                 <div
                   style={{
