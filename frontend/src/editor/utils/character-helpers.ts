@@ -1,4 +1,4 @@
-import { Actor, Character, Characters, RuleAction, RuleTreeItem } from "../../types";
+import { Actor, AppearanceInfo, Character, Characters, RuleAction, RuleTreeItem } from "../../types";
 import { deepClone, makeId } from "./utils";
 
 export function defaultAppearanceId(spritesheet: Character["spritesheet"]): string {
@@ -23,6 +23,33 @@ export function highlightedAppearanceId(
     }
   }
   return null;
+}
+
+type VariableOverlay = NonNullable<AppearanceInfo["variableOverlay"]>;
+
+// Older saves stored an empty overlay for every drawing, and those never set
+// up labels. Saves that include `spriteLabels` were set up, even if to "Off".
+function isOverlaySetUp(overlay: VariableOverlay | undefined): overlay is VariableOverlay {
+  return !!overlay && (!!overlay.spriteLabels || Object.values(overlay.visibleVariables || {}).some(Boolean));
+}
+
+/**
+ * The variable labels an appearance shows. One that was never set up shows
+ * the labels of the character's first appearance that was, so a character
+ * keeps its labels when it changes appearance.
+ */
+export function variableOverlayForAppearance(
+  spritesheet: Character["spritesheet"],
+  appearanceId: string,
+): { overlay: VariableOverlay | undefined; inherited: boolean } {
+  const own = spritesheet.appearanceInfo?.[appearanceId]?.variableOverlay;
+  if (isOverlaySetUp(own)) {
+    return { overlay: own, inherited: false };
+  }
+  const inherited = Object.keys(spritesheet.appearances)
+    .map((id) => spritesheet.appearanceInfo?.[id]?.variableOverlay)
+    .find(isOverlaySetUp);
+  return { overlay: inherited, inherited: !!inherited };
 }
 
 /**

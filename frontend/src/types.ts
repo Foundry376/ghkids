@@ -285,7 +285,16 @@ export type AppearanceInfo = {
   variableOverlay?: {
     showVariables: boolean;
     visibleVariables: { [variableId: string]: boolean };
+    spriteLabels?: { [variableId: string]: SpriteLabel };
   };
+};
+
+/** A variable's value drawn inside the sprite, as if painted on. */
+export type SpriteLabel = {
+  /** In image pixels (40 per square), from the top-left of the saved image. */
+  rect: { x: number; y: number; width: number; height: number };
+  color: string;
+  bold?: boolean;
 };
 export type Characters = { [id: string]: Character };
 
