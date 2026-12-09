@@ -1,5 +1,6 @@
 import React from "react";
 import { Actor, Character } from "../../../types";
+import { labelableVariables, labelVariableValue } from "../../utils/character-helpers";
 
 interface VariableOverlayProps {
   character: Character | null;
@@ -30,11 +31,9 @@ const VariableOverlay: React.FC<VariableOverlayProps> = ({
     return null;
   }
 
-  const variables = character.variables || {};
-  const variableKeys = Object.keys(variables);
-  const visibleVariableKeys = variableKeys.filter((key) => visibleVariables[key]);
+  const visibleVariableList = labelableVariables(character).filter((v) => visibleVariables[v.id]);
 
-  if (visibleVariableKeys.length === 0) {
+  if (visibleVariableList.length === 0) {
     return null;
   }
 
@@ -49,7 +48,7 @@ const VariableOverlay: React.FC<VariableOverlayProps> = ({
           // stack above the sprite, or over its top when there's no room above
           top: stagePlacement.inside
             ? 0
-            : -visibleVariableKeys.length * STAGE_VARIABLE_LABEL_HEIGHT,
+            : -visibleVariableList.length * STAGE_VARIABLE_LABEL_HEIGHT,
           transform: stagePlacement.align === "center" ? "translateX(-50%)" : undefined,
           pointerEvents: "none",
           zIndex: 10,
@@ -60,12 +59,11 @@ const VariableOverlay: React.FC<VariableOverlayProps> = ({
           ],
         }}
       >
-        {visibleVariableKeys.map((variableId) => {
-          const variable = variables[variableId];
-          const displayValue = actor?.variableValues?.[variableId] || variable.defaultValue || "";
+        {visibleVariableList.map((variable) => {
+          const displayValue = labelVariableValue(character, actor, variable.id);
           return (
             <div
-              key={variableId}
+              key={variable.id}
               style={{
                 marginBottom: 2,
                 backgroundColor: "rgba(0, 0, 0, 0.7)",
@@ -101,14 +99,13 @@ const VariableOverlay: React.FC<VariableOverlayProps> = ({
         height: imageData.height * pixelSize,
       }}
     >
-      {visibleVariableKeys.map((variableId, index) => {
-        const variable = variables[variableId];
-        const displayValue = actor?.variableValues?.[variableId] || variable.defaultValue || "";
+      {visibleVariableList.map((variable, index) => {
+        const displayValue = labelVariableValue(character, actor, variable.id);
         const x = 10 + (index % 2) * 120;
         const y = 15 + Math.floor(index / 2) * 20;
         return (
           <div
-            key={variableId}
+            key={variable.id}
             style={{
               position: "absolute",
               left: x,

@@ -25,6 +25,26 @@ export function highlightedAppearanceId(
   return null;
 }
 
+/** The variables a sprite can show as labels: its own, then its Horizontal and Vertical position. */
+export function labelableVariables(character: Character): { id: string; name: string }[] {
+  return [
+    ...Object.entries(character.variables || {}).map(([id, v]) => ({ id, name: v.name })),
+    { id: "x", name: "Horizontal" },
+    { id: "y", name: "Vertical" },
+  ];
+}
+
+export function labelVariableValue(
+  character: Character,
+  actor: Actor | null | undefined,
+  variableId: string,
+): string {
+  if (variableId === "x" || variableId === "y") {
+    return actor ? String(actor.position[variableId]) : "";
+  }
+  return actor?.variableValues?.[variableId] ?? character.variables?.[variableId]?.defaultValue ?? "";
+}
+
 type VariableOverlay = NonNullable<AppearanceInfo["variableOverlay"]>;
 
 // Older saves stored an empty overlay for every drawing, and those never set

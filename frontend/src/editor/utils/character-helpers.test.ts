@@ -4,6 +4,8 @@ import {
   characterIdsFrontFirst,
   cloneCharacter,
   highlightedAppearanceId,
+  labelableVariables,
+  labelVariableValue,
   variableOverlayForAppearance,
 } from "./character-helpers";
 import { sortActorIdsByTickOrder } from "./stage-helpers";
@@ -148,6 +150,30 @@ describe("highlightedAppearanceId", () => {
     expect(highlightedAppearanceId(spritesheet, "deleted", "up")).to.equal("up");
     expect(highlightedAppearanceId(spritesheet, "deleted", "other")).to.equal(null);
     expect(highlightedAppearanceId(spritesheet, null, null)).to.equal(null);
+  });
+});
+
+describe("labelableVariables and labelVariableValue", () => {
+  const ball = makeBall();
+  const placed = { ...actor("a1", "ball", 3), position: { x: 3, y: 5 }, variableValues: { "var-speed": "4" } };
+
+  it("lists the character's variables, then Horizontal and Vertical", () => {
+    expect(labelableVariables(ball)).to.deep.equal([
+      { id: "var-speed", name: "Speed" },
+      { id: "x", name: "Horizontal" },
+      { id: "y", name: "Vertical" },
+    ]);
+  });
+
+  it("reads Horizontal and Vertical from the actor's position", () => {
+    expect(labelVariableValue(ball, placed, "x")).to.equal("3");
+    expect(labelVariableValue(ball, placed, "y")).to.equal("5");
+    expect(labelVariableValue(ball, null, "x")).to.equal("");
+  });
+
+  it("reads the actor's value, or the variable's default without an actor", () => {
+    expect(labelVariableValue(ball, placed, "var-speed")).to.equal("4");
+    expect(labelVariableValue(ball, null, "var-speed")).to.equal("1");
   });
 });
 

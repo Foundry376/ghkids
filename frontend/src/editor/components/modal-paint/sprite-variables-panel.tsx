@@ -1,5 +1,6 @@
 import React from "react";
 import { Actor, Character, SpriteLabel } from "../../../types";
+import { labelableVariables, labelVariableValue } from "../../utils/character-helpers";
 import { VariableDisplay } from "./paint-model";
 
 interface SpriteVariablesPanelProps {
@@ -53,19 +54,6 @@ const SpriteVariablesPanel: React.FC<SpriteVariablesPanelProps> = ({
     return null;
   }
 
-  const variables = character.variables || {};
-  const variableKeys = Object.keys(variables);
-
-  if (variableKeys.length === 0) {
-    return (
-      <div className="sprite-variables-panel" style={{ marginTop: 8 }}>
-        <div style={{ fontSize: 12, color: "#666" }}>
-          No variables defined for this sprite
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="sprite-variables-panel" style={{ marginTop: 8 }}>
       <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
@@ -78,9 +66,9 @@ const SpriteVariablesPanel: React.FC<SpriteVariablesPanelProps> = ({
       )}
 
       <div style={{ maxHeight: 220, overflowY: "auto" }}>
-        {variableKeys.map((variableId) => {
-          const variable = variables[variableId];
-          const value = actor?.variableValues?.[variableId] || variable.defaultValue || "";
+        {labelableVariables(character).map((variable) => {
+          const variableId = variable.id;
+          const value = labelVariableValue(character, actor, variableId);
           const label = spriteLabels[variableId];
           const display: VariableDisplay = label ? "on" : visibleVariables[variableId] ? "above" : "off";
           const selected = label && selectedSpriteLabelId === variableId;

@@ -1,5 +1,6 @@
 import { Actor, ActorTransform, Character, SpriteLabel } from "../../../types";
 import { STAGE_CELL_SIZE } from "../../constants/constants";
+import { labelableVariables, labelVariableValue } from "../../utils/character-helpers";
 
 // [a, b, c, d] maps (x, y) to (ax + by, cx + dy), matching SPRITE_TRANSFORM_CSS
 // in screen coordinates (y down).
@@ -54,15 +55,15 @@ const SpriteLabels = ({
   scale?: number;
   transitionDuration?: number;
 }) => {
-  const variables = character.variables || {};
+  const variableIds = labelableVariables(character).map((v) => v.id);
 
   return (
     <>
       {Object.entries(labels || {})
-        .filter(([variableId]) => variables[variableId])
+        .filter(([variableId]) => variableIds.includes(variableId))
         .map(([variableId, label]) => {
           const rect = transformLabelRect(label.rect, anchor, transform);
-          const text = actor?.variableValues?.[variableId] ?? variables[variableId].defaultValue ?? "";
+          const text = labelVariableValue(character, actor, variableId);
           // Monospace characters are about 0.6em wide, so the text fits without measuring it.
           const fontSize = Math.max(
             4,

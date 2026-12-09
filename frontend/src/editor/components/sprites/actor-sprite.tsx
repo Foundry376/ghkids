@@ -6,7 +6,7 @@ import {
   pointApplyingTransform,
   transformSwapsDimensions,
 } from "../../utils/stage-helpers";
-import { variableOverlayForAppearance } from "../../utils/character-helpers";
+import { labelableVariables, variableOverlayForAppearance } from "../../utils/character-helpers";
 import VariableOverlay, { STAGE_VARIABLE_LABEL_HEIGHT } from "../modal-paint/variable-overlay";
 import { EMPTY_DRAG_IMAGE } from "../stage/stage";
 import { DEFAULT_APPEARANCE_INFO, SPRITE_TRANSFORM_CSS } from "./sprite";
@@ -183,8 +183,8 @@ const ActorSprite = (props: {
 
   const { overlay } = variableOverlayForAppearance(character.spritesheet, actor.appearance);
   const visibleVariables = overlay?.visibleVariables || {};
-  const variableLabelCount = Object.keys(character.variables || {}).filter(
-    (key) => visibleVariables[key],
+  const variableLabelCount = labelableVariables(character).filter(
+    (v) => visibleVariables[v.id],
   ).length;
 
   const left = (actor.position.x - 1 - info.anchor.x) * STAGE_CELL_SIZE;
