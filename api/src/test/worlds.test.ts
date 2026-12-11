@@ -108,6 +108,61 @@ describe("Worlds API", () => {
       ]);
     });
 
+    /** Makes every version of a world `days` older, as if it was published then. */
+    async function age(world: World, days: number) {
+      await AppDataSource.query(
+        `UPDATE "world_versions" SET "createdAt" = "createdAt" - make_interval(days => $1)
+         WHERE "worldId" = $2`,
+        [days, world.id],
+      );
+    }
+
+    it("lets newer games overtake older ones that were played more", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      const [classic, recent, brandNew] = await saveWorlds([
+        { name: "Classic", thumbnail: "#", userId: user.id, playCount: 5000, published: true },
+        { name: "Recent", thumbnail: "#", userId: user.id, playCount: 200, published: true },
+        { name: "Brand New", thumbnail: "#", userId: user.id, playCount: 3, published: true },
+      ]);
+      // 25x the plays of Recent is worth ~84 days; Classic is 150 days older.
+      await age(classic, 180);
+      await age(recent, 30);
+      await age(brandNew, 1);
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal([
+        "Recent",
+        "Classic",
+        "Brand New",
+      ]);
+    });
+
+    it("keeps a heavily played game above a newer one for a while", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      const [hit, newer] = await saveWorlds([
+        { name: "Hit", thumbnail: "#", userId: user.id, playCount: 5000, published: true },
+        { name: "Newer", thumbnail: "#", userId: user.id, playCount: 200, published: true },
+      ]);
+      await age(hit, 60);
+      await age(newer, 30);
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal(["Hit", "Newer"]);
+    });
+
+    it("counts age from the first publish, so republishing doesn't bump a game", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      const [old] = await saveWorlds([
+        { name: "Old", thumbnail: "#", userId: user.id, playCount: 50, published: true },
+        { name: "Fresh", thumbnail: "#", userId: user.id, playCount: 10, published: true },
+      ]);
+      await age(old, 365);
+      await publishWorld(old);
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal(["Fresh", "Old"]);
+    });
+
     it("caps the page size", async () => {
       await seedPublished();
       const res = await request(app).get("/worlds/explore").query({ limit: 5000 }).expect(200);

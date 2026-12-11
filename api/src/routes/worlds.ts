@@ -68,7 +68,31 @@ const EXPLORE_PAGE_SIZE = 24;
 const EXPLORE_MAX_PAGE_SIZE = 60;
 
 /**
- * Published games, most played first. Pages through with `offset` and `limit`
+ * How many days of age ten times the plays makes up for on the Public Games
+ * page. Ranking by plays alone kept the oldest games on top: they'd had the
+ * longest to collect plays, and being on top got them more. Instead a game's
+ * score is log10(plays + 1) minus its age in days over this, so a game played
+ * 10x as much as another sits level with it when it's this many days older,
+ * and 100x when it's twice as old. A hit stays near the top for months, but
+ * newer games played about as much always overtake it eventually.
+ */
+const EXPLORE_DAYS_PER_TENFOLD_PLAYS = 60;
+
+/**
+ * Age counts from when the game was first published: not when it was created,
+ * which would sink a game its author worked on for a while before sharing,
+ * and not its latest publish, which would let republishing bump a game back up.
+ * Versions are kept, so the earliest one is the first publish.
+ */
+const EXPLORE_SCORE = `(
+  LOG(world."playCount"::float8 + 1)
+  - EXTRACT(EPOCH FROM (NOW() - "firstVersion"."firstPublishedAt"))
+    / ${86400 * EXPLORE_DAYS_PER_TENFOLD_PLAYS}
+)`;
+
+/**
+ * Published games, best first: most played, discounted by age (see
+ * EXPLORE_DAYS_PER_TENFOLD_PLAYS). Pages through with `offset` and `limit`
  * (the Public Games page asks for more as you go), and `q` narrows it to
  * games whose title or author's username contains it.
  */
@@ -85,17 +109,31 @@ router.get("/worlds/explore", optionalUserFromAuth, async (req, res) => {
     .leftJoinAndSelect("world.user", "user")
     .leftJoinAndSelect("world.forkParent", "forkParent")
     .leftJoinAndSelect("forkParent.publishedVersion", "forkParentVersion")
-    .innerJoinAndSelect("world.publishedVersion", "version");
+    .innerJoinAndSelect("world.publishedVersion", "version")
+    .innerJoin(
+      (sub) =>
+        sub
+          .select('v."worldId"', "worldId")
+          .addSelect('MIN(v."createdAt")', "firstPublishedAt")
+          .from(WorldVersion, "v")
+          .groupBy('v."worldId"'),
+      "firstVersion",
+      '"firstVersion"."worldId" = world.id',
+    );
   if (q) {
     // Match the text literally: % and _ in a search mean themselves.
     const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     query.andWhere("(version.name ILIKE :pattern OR user.username ILIKE :pattern)", { pattern });
   }
+  // Every join is to one row per world, so plain OFFSET/LIMIT pages correctly
+  // (skip/take would wrap the query to cope with joins that multiply rows, and
+  // that wrapper can't order by an expression).
   const worlds = await query
-    .orderBy("world.playCount", "DESC")
+    .addSelect(EXPLORE_SCORE, "score")
+    .orderBy("score", "DESC")
     .addOrderBy("world.id", "DESC")
-    .skip(offset)
-    .take(limit)
+    .offset(offset)
+    .limit(limit)
     .getMany();
   // Authors see their own games here as everyone else does: as published.
   res.json(worlds.map((w) => serializeFor(w, req.user, true)));
