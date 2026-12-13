@@ -81,6 +81,26 @@ interface TutorialContainerState {
   /** They've dismissed the "lesson finished" card to keep building. */
   dismissedFinish: boolean;
   startingNextLesson: boolean;
+  /**
+   * She's said her piece and tucked herself into the corner so she doesn't sit
+   * on top of the buttons the kid now needs. Tapping her brings her back.
+   */
+  collapsed: boolean;
+}
+
+/** How long to leave a step's text up when there's no audio to wait for. */
+function readingTimeFor(text: string) {
+  return Math.min(4000 + text.length * 60, 15000);
+}
+
+/**
+ * Whether a step can be minimized while the kid does what it asks. Steps that
+ * advance when the audio ends, or that need a click on the panel's own button,
+ * stay open; so does a step that waits for nothing, since its skip button is
+ * the only way forward.
+ */
+function isCollapsible(step: TutorialStep) {
+  return !!(step.waitsFor?.stateMatching || step.waitsFor?.elementMatching);
 }
 
 const mapStateToProps = (state: EditorState) => state.ui.tutorial;
@@ -102,6 +122,7 @@ type PropsFromRedux = ConnectedProps<typeof connector>;
 class TutorialContainer extends React.Component<PropsFromRedux, TutorialContainerState> {
   private _audio: HTMLAudioElement | null = null;
   private _advancer: TutorialAdvancer | null = null;
+  private _collapseTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(props: PropsFromRedux) {
     super(props);
@@ -110,6 +131,7 @@ class TutorialContainer extends React.Component<PropsFromRedux, TutorialContaine
       started: false,
       dismissedFinish: false,
       startingNextLesson: false,
+      collapsed: false,
     };
   }
 
@@ -149,6 +171,7 @@ class TutorialContainer extends React.Component<PropsFromRedux, TutorialContaine
   }
 
   private _detatchForCurrentStep(): void {
+    clearTimeout(this._collapseTimer);
     if (this._audio) {
       this._audio.pause();
       this._audio = null;
@@ -165,9 +188,11 @@ class TutorialContainer extends React.Component<PropsFromRedux, TutorialContaine
     const { stepIndex } = this.props;
     const step = this._steps()?.[stepIndex];
     if (!step) {
+      this.setState({ collapsed: false });
       return;
     }
 
+    this.setState({ collapsed: false });
     this._advancer = new TutorialAdvancer(step, () => {
       this._onNextStep();
     });
@@ -192,12 +217,57 @@ class TutorialContainer extends React.Component<PropsFromRedux, TutorialContaine
         }
         this.setState({ playing: false });
         this._advancer?.onAudioEnded();
+        this._collapseIfDone(step);
       });
-      this._audio.play().catch(() => {
-        // Ignore AbortError when play() is interrupted by pause()
+      this._audio.addEventListener("error", () => {
+        if (this.props.stepIndex !== stepIndex || !this._audio) {
+          return;
+        }
+        // Many lines have no recording yet - give the kid time to read instead.
+        this._collapseAfterReading(step);
       });
+      this._playAudio(step);
+    } else {
+      this._collapseAfterReading(step);
     }
   }
+
+  private _playAudio(step: TutorialStep): void {
+    this._audio?.play().catch((err: Error) => {
+      // An AbortError just means play() was interrupted by pause(). Anything
+      // else (usually autoplay being blocked) means she isn't going to talk.
+      if (err.name !== "AbortError") {
+        this._collapseAfterReading(step);
+      }
+    });
+  }
+
+  private _collapseIfDone(step: TutorialStep): void {
+    if (isCollapsible(step)) {
+      this.setState({ collapsed: true });
+    }
+  }
+
+  private _collapseAfterReading(step: TutorialStep): void {
+    clearTimeout(this._collapseTimer);
+    this._collapseTimer = setTimeout(() => this._collapseIfDone(step), readingTimeFor(step.text));
+  }
+
+  private _onExpand = (): void => {
+    const step = this._steps()?.[this.props.stepIndex];
+    this.setState({ collapsed: false });
+    if (step && this._audio && !this._audio.error) {
+      // Say it again, and tuck away again once she's done.
+      this._audio.currentTime = 0;
+      this._playAudio(step);
+    }
+  };
+
+  private _onCollapse = (): void => {
+    clearTimeout(this._collapseTimer);
+    this._audio?.pause();
+    this.setState({ collapsed: true });
+  };
 
   private _onStartLesson = (): void => {
     this.setState({ started: true }, () => this._startCurrentStep());
@@ -233,7 +303,7 @@ class TutorialContainer extends React.Component<PropsFromRedux, TutorialContaine
 
   render(): React.ReactNode {
     const { stepIndex } = this.props;
-    const { playing, started, dismissedFinish, startingNextLesson } = this.state;
+    const { playing, started, dismissedFinish, startingNextLesson, collapsed } = this.state;
     const steps = this._steps();
     const lesson = this._lesson();
 
@@ -298,6 +368,26 @@ class TutorialContainer extends React.Component<PropsFromRedux, TutorialContaine
       );
     }
 
+    if (collapsed) {
+      return (
+        <div>
+          <button
+            type="button"
+            className="tutorial-container collapsed"
+            onClick={this._onExpand}
+            title="Show what she said"
+            aria-label="Show the tutorial instructions again"
+          >
+            <Girl pose={step.pose} playing={false} />
+            <span className="tutorial-bubble">
+              <i className="fa fa-commenting" />
+            </span>
+          </button>
+          <TutorialAnnotation {...step.annotation} />
+        </div>
+      );
+    }
+
     return (
       <div>
         <div className="tutorial-container">
@@ -327,6 +417,13 @@ class TutorialContainer extends React.Component<PropsFromRedux, TutorialContaine
                     }
                   />
                   <i className="fa fa-step-forward" onClick={this._onNextStep} />
+                  {isCollapsible(step) && (
+                    <i
+                      className="fa fa-chevron-right minimize"
+                      title="Minimize"
+                      onClick={this._onCollapse}
+                    />
+                  )}
                 </div>
               )}
             </div>

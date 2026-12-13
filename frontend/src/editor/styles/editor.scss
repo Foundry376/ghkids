@@ -2138,6 +2138,95 @@ button.btn.selected:active {
   }
 }
 
+// Once she's finished talking she tucks into the bottom-right corner as a small
+// avatar, so the panel isn't covering the buttons the step asked the kid to use.
+.tutorial-container.collapsed {
+  width: 84px;
+  height: 84px;
+  right: 12px;
+  bottom: 12px;
+  padding: 0;
+  border: 3px solid lightblue;
+  border-radius: 50%;
+  background-color: azure;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  overflow: visible;
+  transform-origin: bottom right;
+  animation: tutorial-tuck-in 250ms ease-out;
+  transition: transform 120ms ease-out;
+
+  &:hover,
+  &:focus {
+    transform: scale(1.06);
+    outline: none;
+  }
+
+  .girl-container {
+    position: absolute;
+    width: 78px;
+    height: 78px;
+    top: 0;
+    left: 0;
+    right: auto;
+    bottom: auto;
+    border-radius: 50%;
+    overflow: hidden;
+  }
+  // Crop the sprite to her face. Margins on a zoomed element are in its own
+  // (unzoomed) pixels.
+  .girl {
+    zoom: 0.55;
+    margin-left: -79px;
+    margin-top: -38px;
+  }
+
+  .tutorial-bubble {
+    position: absolute;
+    top: -10px;
+    left: -14px;
+    width: 32px;
+    height: 32px;
+    line-height: 30px;
+    border-radius: 50%;
+    border: 2px solid lightblue;
+    background: white;
+    color: #2a7ab0;
+    font-size: 16px;
+    text-align: center;
+  }
+}
+
+.tutorial-container:not(.collapsed) {
+  animation: tutorial-pop-out 200ms ease-out;
+}
+
+.tutorial-flex .controls i.minimize {
+  margin-left: 6px;
+}
+
+@keyframes tutorial-tuck-in {
+  from {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+@keyframes tutorial-pop-out {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-container,
+  .tutorial-container.collapsed {
+    animation: none;
+    transition: none;
+  }
+}
+
 .stage-sidebar {
   max-height: 580px;
   width: 204px;
