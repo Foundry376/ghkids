@@ -122,20 +122,31 @@ const PlayPage: React.FC = () => {
     enterImmersive().then(startPlayback);
   }, [enterImmersive, startPlayback]);
 
-  /** What a restarted game waits for before it starts: going fullscreen, when restarted from the landing overlay. */
-  const restartReadyRef = useRef<Promise<void>>(Promise.resolve());
+  /**
+   * What a restarted game waits for before it starts: going fullscreen, when
+   * restarted from the landing overlay. Null when the restarted game should
+   * stay stopped.
+   */
+  const restartReadyRef = useRef<Promise<void> | null>(null);
 
   // RootPlayer hands over its new store in an effect, which runs before this
   // one (children's effects go first), so the restarted game is the one we start.
   useEffect(() => {
-    if (session > 0) {
+    if (session > 0 && restartReadyRef.current) {
       restartReadyRef.current.then(startPlayback);
     }
   }, [session, startPlayback]);
 
-  // From the landing overlay, Restart also starts playing, like Play does.
+  // Restart doesn't change whether the game is playing: a running game keeps
+  // running from the start, and a stopped one stays stopped. From the landing
+  // overlay, Restart also starts playing, like Play does.
   const onRestart = useCallback(() => {
-    restartReadyRef.current = immersive ? Promise.resolve() : enterImmersive();
+    if (immersive) {
+      const state = editorStoreRef.current?.getState() as EditorState | undefined;
+      restartReadyRef.current = state?.ui.playback.running ? Promise.resolve() : null;
+    } else {
+      restartReadyRef.current = enterImmersive();
+    }
     setSession((s) => s + 1);
   }, [immersive, enterImmersive]);
 

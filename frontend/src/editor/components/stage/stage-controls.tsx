@@ -95,10 +95,11 @@ const StageControls: React.FC<StageControlsProps> = ({
 
       <div className={classNames("center transport-controls", { "is-playing": running })} data-tutorial-id="controls">
         {/* Reset - black like the clock, distinct from rewind. In the editor it jumps back
-            fast and stops; it goes back to where the run started even when the history
-            doesn't reach that far. In the player it's Restart Game: the saved start, playing
-            again. That throws away the run, so it acts on release (slide off to cancel), and
-            a mouse press doesn't focus it, so the game's Space and Enter keys can't press it. */}
+            to where the run started, even when the history doesn't reach that far. In the
+            player it's Restart Game: the saved start. Neither changes whether the game is
+            playing or stopped. Restart throws away the run, so it acts on release (slide
+            off to cancel), and a mouse press doesn't focus it, so the game's Space and
+            Enter keys can't press it. */}
         {onRestart ? (
           <Button
             className="transport-btn transport-black transport-restart"
