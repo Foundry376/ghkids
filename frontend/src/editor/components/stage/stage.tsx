@@ -8,6 +8,7 @@ import RecordingIgnoredSprite from "../sprites/recording-ignored-sprite";
 import RecordingMaskSprite from "../sprites/recording-mask-sprite";
 import { RecordingSquareStatus } from "../sprites/recording-square-status";
 import { DEFAULT_APPEARANCE_INFO, SPRITE_TRANSFORM_CSS } from "../sprites/sprite";
+import SpriteLabels from "../sprites/sprite-labels";
 import ActorSelectionPopover from "./actor-selection-popover";
 import { useCameraFollow } from "./useCameraFollow";
 
@@ -72,7 +73,7 @@ import {
   Stage as StageType,
   WorldMinimal,
 } from "../../../types";
-import { defaultAppearanceId } from "../../utils/character-helpers";
+import { defaultAppearanceId, variableOverlayForAppearance } from "../../utils/character-helpers";
 import { canonicalKey } from "../../utils/keys";
 import { makeId } from "../../utils/utils";
 import {
@@ -199,10 +200,8 @@ const SpriteDragPreview = ({
         const transform = actor.transform ?? "0";
 
         return (
-          <img
+          <div
             key={actor.id}
-            src={data}
-            className="sprite"
             style={{
               position: "absolute",
               left: baseX + (relX - info.anchor.x) * STAGE_CELL_SIZE * scale,
@@ -213,13 +212,34 @@ const SpriteDragPreview = ({
               top: baseY + (-relY - info.anchor.y) * STAGE_CELL_SIZE * scale,
               width: info.width * STAGE_CELL_SIZE * scale,
               height: info.height * STAGE_CELL_SIZE * scale,
-              transform: SPRITE_TRANSFORM_CSS[transform],
-              transformOrigin: `${((info.anchor.x + 0.5) / info.width) * 100}% ${((info.anchor.y + 0.5) / info.height) * 100}%`,
               opacity: 0.85,
               filter:
                 spriteDrag.mode === "copy" ? "drop-shadow(2px 2px 4px rgba(0,0,0,0.3))" : undefined,
             }}
-          />
+          >
+            <img
+              src={data}
+              className="sprite"
+              style={{
+                position: "absolute",
+                width: "100%",
+                height: "100%",
+                transform: SPRITE_TRANSFORM_CSS[transform],
+                transformOrigin: `${((info.anchor.x + 0.5) / info.width) * 100}% ${((info.anchor.y + 0.5) / info.height) * 100}%`,
+              }}
+            />
+            <SpriteLabels
+              character={character}
+              actor={actor}
+              labels={
+                variableOverlayForAppearance(character.spritesheet, actor.appearance).overlay
+                  ?.spriteLabels
+              }
+              anchor={info.anchor}
+              transform={transform}
+              scale={scale}
+            />
+          </div>
         );
       })}
     </div>

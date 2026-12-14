@@ -1,4 +1,4 @@
-import { Actor, Character, Characters, RuleAction, RuleTreeItem } from "../../types";
+import { Actor, AppearanceInfo, Character, Characters, RuleAction, RuleTreeItem } from "../../types";
 import { deepClone, makeId } from "./utils";
 
 export function defaultAppearanceId(spritesheet: Character["spritesheet"]): string {
@@ -23,6 +23,107 @@ export function highlightedAppearanceId(
     }
   }
   return null;
+}
+
+/** The variables a sprite can show as labels: its own, then its Horizontal and Vertical position. */
+export function labelableVariables(character: Character): { id: string; name: string }[] {
+  return [
+    ...Object.entries(character.variables || {}).map(([id, v]) => ({ id, name: v.name })),
+    { id: "x", name: "Horizontal" },
+    { id: "y", name: "Vertical" },
+  ];
+}
+
+export function labelVariableValue(
+  character: Character,
+  actor: Actor | null | undefined,
+  variableId: string,
+): string {
+  if (variableId === "x" || variableId === "y") {
+    return actor ? String(actor.position[variableId]) : "";
+  }
+  return actor?.variableValues?.[variableId] ?? character.variables?.[variableId]?.defaultValue ?? "";
+}
+
+type VariableOverlay = NonNullable<AppearanceInfo["variableOverlay"]>;
+type SpriteLabels = NonNullable<VariableOverlay["spriteLabels"]>;
+
+/** Moves every label box by (dx, dy) image pixels, keeping it inside a width x height image. */
+export function moveSpriteLabels(
+  labels: SpriteLabels,
+  dx: number,
+  dy: number,
+  width: number,
+  height: number,
+): SpriteLabels {
+  const moved: SpriteLabels = {};
+  for (const [id, label] of Object.entries(labels)) {
+    const w = Math.min(label.rect.width, width);
+    const h = Math.min(label.rect.height, height);
+    moved[id] = {
+      ...label,
+      rect: {
+        x: Math.min(Math.max(0, label.rect.x + dx), width - w),
+        y: Math.min(Math.max(0, label.rect.y + dy), height - h),
+        width: w,
+        height: h,
+      },
+    };
+  }
+  return moved;
+}
+
+const SQUARE = 40;
+const ONE_SQUARE_INFO = { anchor: { x: 0, y: 0 }, width: 1, height: 1 };
+
+/**
+ * The variable labels an appearance shows.
+ *
+ * Labels painted onto the sprite ("On") are shared: an appearance whose saved
+ * overlay has no `spriteLabels` (never set up, or saved before labels existed)
+ * shows the painted labels of the character's first appearance that has some,
+ * so a box keeps its "A" when it changes from closed to open. They're lined up
+ * on the anchor square and kept inside this appearance's picture.
+ *
+ * Labels floating above the sprite ("Above") are never shared. Older saves
+ * stored them on every drawing, so an appearance with none was chosen that way.
+ */
+export function variableOverlayForAppearance(
+  spritesheet: Character["spritesheet"],
+  appearanceId: string,
+): { overlay: VariableOverlay | undefined; inherited: boolean } {
+  const info = spritesheet.appearanceInfo?.[appearanceId] ?? ONE_SQUARE_INFO;
+  const own = spritesheet.appearanceInfo?.[appearanceId]?.variableOverlay;
+  if (own?.spriteLabels) {
+    return { overlay: own, inherited: false };
+  }
+  const sourceId = Object.keys(spritesheet.appearances).find(
+    (id) =>
+      Object.keys(spritesheet.appearanceInfo?.[id]?.variableOverlay?.spriteLabels ?? {}).length > 0,
+  );
+  if (!sourceId) {
+    return { overlay: own, inherited: false };
+  }
+  const source = spritesheet.appearanceInfo![sourceId]!;
+  const visibleVariables = own?.visibleVariables ?? {};
+  // A variable this appearance already shows Above isn't painted on too.
+  const labels = Object.fromEntries(
+    Object.entries(source.variableOverlay!.spriteLabels!).filter(([id]) => !visibleVariables[id]),
+  );
+  return {
+    overlay: {
+      showVariables: own?.showVariables ?? false,
+      visibleVariables,
+      spriteLabels: moveSpriteLabels(
+        labels,
+        (info.anchor.x - source.anchor.x) * SQUARE,
+        (info.anchor.y - source.anchor.y) * SQUARE,
+        info.width * SQUARE,
+        info.height * SQUARE,
+      ),
+    },
+    inherited: true,
+  };
 }
 
 /**
