@@ -203,6 +203,9 @@ class TutorialContainer extends React.Component<PropsFromRedux, TutorialContaine
         if (this.props.stepIndex !== stepIndex || !this._audio) {
           return;
         }
+        // She's talking after all (the kid pressed play once autoplay was
+        // blocked): wait for her to finish rather than the reading timer.
+        clearTimeout(this._collapseTimer);
         this.setState({ playing: true });
       });
       this._audio.addEventListener("pause", () => {
