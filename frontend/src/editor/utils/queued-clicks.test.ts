@@ -122,5 +122,9 @@ describe("clicking an actor while the game is stopped", () => {
       [ACTOR_ID]: true,
       [OTHER_ID]: true,
     });
+
+    step(store);
+    expect(xOf(store, ACTOR_ID)).to.equal(3);
+    expect(xOf(store, OTHER_ID)).to.equal(3);
   });
 });
