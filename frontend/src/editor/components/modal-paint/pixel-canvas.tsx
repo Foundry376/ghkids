@@ -51,6 +51,8 @@ export interface PixelCanvasProps {
   selectionOffset: Point;
   interaction: PixelInteraction;
   interactionPixels: Record<string, boolean> | null;
+  /** Drawn over the image, in its coordinates: (0, 0) is the image's top-left corner. */
+  children?: React.ReactNode;
 }
 
 const PixelCanvas: React.FC<PixelCanvasProps> = ({
@@ -65,6 +67,7 @@ const PixelCanvas: React.FC<PixelCanvasProps> = ({
   selectionOffset,
   interaction,
   interactionPixels,
+  children,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [mouseoverSelection, setMouseoverSelection] = useState(false);
@@ -342,17 +345,20 @@ const PixelCanvas: React.FC<PixelCanvasProps> = ({
           height: "fit-content",
         }}
       >
-        <canvas
-          style={{ backgroundColor: "white", touchAction: "none" }}
-          width={width * pixelSize}
-          height={height * pixelSize}
-          className={classNames({
-            mousedown: isDragging,
-            mouseoverSelection: mouseoverSelection,
-          })}
-          onPointerDown={handlePointerDown}
-          ref={canvasRef}
-        />
+        <div style={{ position: "relative", lineHeight: "normal" }}>
+          <canvas
+            style={{ display: "block", backgroundColor: "white", touchAction: "none" }}
+            width={width * pixelSize}
+            height={height * pixelSize}
+            className={classNames({
+              mousedown: isDragging,
+              mouseoverSelection: mouseoverSelection,
+            })}
+            onPointerDown={handlePointerDown}
+            ref={canvasRef}
+          />
+          {children}
+        </div>
       </div>
     </div>
   );

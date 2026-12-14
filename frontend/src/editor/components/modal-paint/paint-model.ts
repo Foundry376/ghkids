@@ -1,6 +1,6 @@
 import { makeRequest } from "../../../helpers/api";
 import { Character, SpriteLabel } from "../../../types";
-import { variableOverlayForAppearance } from "../../utils/character-helpers";
+import { moveSpriteLabels, variableOverlayForAppearance } from "../../utils/character-helpers";
 import CreatePixelImageData from "./create-pixel-image-data";
 import {
   getBlobFromImageData,
@@ -39,6 +39,13 @@ export interface PaintCheckpoint {
   imageData: PixelImageData | null;
   selectionImageData: PixelImageData | null;
   selectionOffset: Point;
+  // Resizing the canvas moves these along with the image.
+  anchorSquare: Point;
+  openedImageOrigin: Point;
+  showVariables: boolean;
+  visibleVariables: Record<string, boolean>;
+  spriteLabels: Record<string, SpriteLabel>;
+  overlayInherited: boolean;
 }
 
 export interface PaintState {
@@ -68,31 +75,6 @@ export interface PaintState {
 }
 
 export type VariableDisplay = "off" | "above" | "on";
-
-/** Moves every label box by (dx, dy) image pixels, keeping it inside a width x height image. */
-function moveSpriteLabels(
-  labels: Record<string, SpriteLabel>,
-  dx: number,
-  dy: number,
-  width: number,
-  height: number,
-) {
-  const moved: Record<string, SpriteLabel> = {};
-  for (const [id, label] of Object.entries(labels)) {
-    const w = Math.min(label.rect.width, width);
-    const h = Math.min(label.rect.height, height);
-    moved[id] = {
-      ...label,
-      rect: {
-        x: Math.min(Math.max(0, label.rect.x + dx), width - w),
-        y: Math.min(Math.max(0, label.rect.y + dy), height - h),
-        width: w,
-        height: h,
-      },
-    };
-  }
-  return moved;
-}
 
 const INITIAL_STATE: PaintState = {
   color: ColorOptions[3],
@@ -166,6 +148,12 @@ export class PaintModel {
       imageData: this.state.imageData,
       selectionImageData: this.state.selectionImageData,
       selectionOffset: this.state.selectionOffset,
+      anchorSquare: this.state.anchorSquare,
+      openedImageOrigin: this.state.openedImageOrigin,
+      showVariables: this.state.showVariables,
+      visibleVariables: this.state.visibleVariables,
+      spriteLabels: this.state.spriteLabels,
+      overlayInherited: this.state.overlayInherited,
     };
   }
 
@@ -602,7 +590,7 @@ export class PaintModel {
       delete spriteLabels[variableId];
     }
 
-    this.setState({
+    this.setStateWithCheckpoint({
       visibleVariables,
       showVariables: Object.values(visibleVariables).some(Boolean),
       spriteLabels,
@@ -615,10 +603,14 @@ export class PaintModel {
     this.setState({ selectedSpriteLabelId: variableId });
   }
 
-  updateSpriteLabel(variableId: string, changes: Partial<SpriteLabel>): void {
+  /**
+   * Pass `checkpoint: false` for the moves after the first while dragging a
+   * label, so one drag is one undo step.
+   */
+  updateSpriteLabel(variableId: string, changes: Partial<SpriteLabel>, checkpoint = true): void {
     const label = this.state.spriteLabels[variableId];
     if (!label) return;
-    this.setState({
+    (checkpoint ? this.setStateWithCheckpoint : this.setState).call(this, {
       spriteLabels: { ...this.state.spriteLabels, [variableId]: { ...label, ...changes } },
       overlayInherited: false,
     });
@@ -829,10 +821,10 @@ export class PaintModel {
     filled: Record<string, boolean>;
     width: number;
     height: number;
-    variableOverlay?: {
+    variableOverlay: {
       showVariables: boolean;
       visibleVariables: Record<string, boolean>;
-      spriteLabels: Record<string, SpriteLabel>;
+      spriteLabels?: Record<string, SpriteLabel>;
     };
   } | null {
     const flattened = getFlattenedImageData(this.state);
@@ -862,21 +854,23 @@ export class PaintModel {
       filled: frame.filled,
       width: frame.width,
       height: frame.height,
-      // Left unset, the appearance keeps showing the labels it inherited.
-      variableOverlay: this.state.overlayInherited
-        ? undefined
-        : {
-            showVariables: this.state.showVariables,
-            visibleVariables: this.state.visibleVariables,
-            // Trimming empty squares moves the image's top-left corner.
-            spriteLabels: moveSpriteLabels(
-              this.state.spriteLabels,
-              -frame.minX * 40,
-              -frame.minY * 40,
-              trimmed.width,
-              trimmed.height,
-            ),
-          },
+      variableOverlay: {
+        showVariables: this.state.showVariables,
+        visibleVariables: this.state.visibleVariables,
+        // Left out, the appearance keeps showing the labels it inherited.
+        ...(this.state.overlayInherited
+          ? {}
+          : {
+              // Trimming empty squares moves the image's top-left corner.
+              spriteLabels: moveSpriteLabels(
+                this.state.spriteLabels,
+                -frame.minX * 40,
+                -frame.minY * 40,
+                trimmed.width,
+                trimmed.height,
+              ),
+            }),
+      },
     };
   }
 }

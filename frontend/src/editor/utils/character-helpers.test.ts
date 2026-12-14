@@ -179,16 +179,12 @@ describe("labelableVariables and labelVariableValue", () => {
 
 describe("variableOverlayForAppearance", () => {
   const square = { anchor: { x: 0, y: 0 }, width: 1, height: 1, filled: { "0,0": true } };
-  const labeled = {
-    showVariables: false,
-    visibleVariables: {},
-    spriteLabels: {
-      letter: { rect: { x: 10, y: 10, width: 20, height: 20 }, color: "rgba(0,0,0,255)" },
-    },
-  };
+  const letter = { rect: { x: 10, y: 10, width: 20, height: 20 }, color: "rgba(0,0,0,255)" };
+  const labeled = { showVariables: false, visibleVariables: {}, spriteLabels: { letter } };
   const turnedOff = { showVariables: false, visibleVariables: {}, spriteLabels: {} };
-  // Saved before labels existed: every drawing stored an empty overlay.
+  // Saved before labels existed: every drawing stored an overlay without them.
   const olderEmpty = { showVariables: false, visibleVariables: {} };
+  const olderAbove = { showVariables: true, visibleVariables: { health: true } };
 
   const spritesheet = {
     appearances: { closed: ["a"], open: ["b"], crushed: ["c"], hidden: ["d"] },
@@ -207,7 +203,7 @@ describe("variableOverlayForAppearance", () => {
     });
   });
 
-  it("shows the labels of the first set-up appearance on one that was never set up", () => {
+  it("shows the painted labels of the first appearance with some on one that never set them", () => {
     expect(variableOverlayForAppearance(spritesheet, "crushed")).to.deep.equal({
       overlay: labeled,
       inherited: true,
@@ -222,6 +218,80 @@ describe("variableOverlayForAppearance", () => {
     expect(variableOverlayForAppearance(spritesheet, "hidden")).to.deep.equal({
       overlay: turnedOff,
       inherited: false,
+    });
+  });
+
+  it("never shares labels shown Above, so older worlds look the same", () => {
+    const older = {
+      appearances: { alive: ["a"], dead: ["b"], ghost: ["c"] },
+      appearanceNames: {},
+      appearanceInfo: {
+        alive: { ...square, variableOverlay: olderAbove },
+        dead: { ...square, variableOverlay: olderEmpty },
+        ghost: square,
+      },
+    };
+    expect(variableOverlayForAppearance(older, "alive")).to.deep.equal({
+      overlay: olderAbove,
+      inherited: false,
+    });
+    expect(variableOverlayForAppearance(older, "dead")).to.deep.equal({
+      overlay: olderEmpty,
+      inherited: false,
+    });
+    expect(variableOverlayForAppearance(older, "ghost")).to.deep.equal({
+      overlay: undefined,
+      inherited: false,
+    });
+  });
+
+  it("keeps an older appearance's Above labels next to the painted labels it shares", () => {
+    const mixed = {
+      appearances: { closed: ["a"], open: ["b"] },
+      appearanceNames: {},
+      appearanceInfo: {
+        closed: {
+          ...square,
+          variableOverlay: { ...labeled, spriteLabels: { letter, health: letter } },
+        },
+        open: { ...square, variableOverlay: olderAbove },
+      },
+    };
+    // Health is Above here, so it isn't painted on as well.
+    expect(variableOverlayForAppearance(mixed, "open")).to.deep.equal({
+      overlay: { ...olderAbove, spriteLabels: { letter } },
+      inherited: true,
+    });
+  });
+
+  it("lines shared labels up on the anchor square and keeps them inside the picture", () => {
+    const wide = {
+      appearances: { big: ["a"], small: ["b"] },
+      appearanceNames: {},
+      appearanceInfo: {
+        // Two squares wide, standing on the right one, with a label across both.
+        big: {
+          anchor: { x: 1, y: 0 },
+          width: 2,
+          height: 1,
+          filled: { "0,0": true, "1,0": true },
+          variableOverlay: {
+            ...labeled,
+            spriteLabels: {
+              letter: { ...letter, rect: { x: 30, y: 10, width: 40, height: 20 } },
+              score: { ...letter, rect: { x: 50, y: 0, width: 20, height: 10 } },
+            },
+          },
+        },
+        small: square,
+      },
+    };
+    const { overlay } = variableOverlayForAppearance(wide, "small");
+    expect(overlay?.spriteLabels).to.deep.equal({
+      // Squeezed into the one square.
+      letter: { ...letter, rect: { x: 0, y: 10, width: 40, height: 20 } },
+      // Was on the anchor square, so stays at the same spot on it.
+      score: { ...letter, rect: { x: 10, y: 0, width: 20, height: 10 } },
     });
   });
 });

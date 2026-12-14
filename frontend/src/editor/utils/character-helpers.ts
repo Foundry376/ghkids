@@ -46,30 +46,84 @@ export function labelVariableValue(
 }
 
 type VariableOverlay = NonNullable<AppearanceInfo["variableOverlay"]>;
+type SpriteLabels = NonNullable<VariableOverlay["spriteLabels"]>;
 
-// Older saves stored an empty overlay for every drawing, and those never set
-// up labels. Saves that include `spriteLabels` were set up, even if to "Off".
-function isOverlaySetUp(overlay: VariableOverlay | undefined): overlay is VariableOverlay {
-  return !!overlay && (!!overlay.spriteLabels || Object.values(overlay.visibleVariables || {}).some(Boolean));
+/** Moves every label box by (dx, dy) image pixels, keeping it inside a width x height image. */
+export function moveSpriteLabels(
+  labels: SpriteLabels,
+  dx: number,
+  dy: number,
+  width: number,
+  height: number,
+): SpriteLabels {
+  const moved: SpriteLabels = {};
+  for (const [id, label] of Object.entries(labels)) {
+    const w = Math.min(label.rect.width, width);
+    const h = Math.min(label.rect.height, height);
+    moved[id] = {
+      ...label,
+      rect: {
+        x: Math.min(Math.max(0, label.rect.x + dx), width - w),
+        y: Math.min(Math.max(0, label.rect.y + dy), height - h),
+        width: w,
+        height: h,
+      },
+    };
+  }
+  return moved;
 }
 
+const SQUARE = 40;
+const ONE_SQUARE_INFO = { anchor: { x: 0, y: 0 }, width: 1, height: 1 };
+
 /**
- * The variable labels an appearance shows. One that was never set up shows
- * the labels of the character's first appearance that was, so a character
- * keeps its labels when it changes appearance.
+ * The variable labels an appearance shows.
+ *
+ * Labels painted onto the sprite ("On") are shared: an appearance whose saved
+ * overlay has no `spriteLabels` (never set up, or saved before labels existed)
+ * shows the painted labels of the character's first appearance that has some,
+ * so a box keeps its "A" when it changes from closed to open. They're lined up
+ * on the anchor square and kept inside this appearance's picture.
+ *
+ * Labels floating above the sprite ("Above") are never shared. Older saves
+ * stored them on every drawing, so an appearance with none was chosen that way.
  */
 export function variableOverlayForAppearance(
   spritesheet: Character["spritesheet"],
   appearanceId: string,
 ): { overlay: VariableOverlay | undefined; inherited: boolean } {
+  const info = spritesheet.appearanceInfo?.[appearanceId] ?? ONE_SQUARE_INFO;
   const own = spritesheet.appearanceInfo?.[appearanceId]?.variableOverlay;
-  if (isOverlaySetUp(own)) {
+  if (own?.spriteLabels) {
     return { overlay: own, inherited: false };
   }
-  const inherited = Object.keys(spritesheet.appearances)
-    .map((id) => spritesheet.appearanceInfo?.[id]?.variableOverlay)
-    .find(isOverlaySetUp);
-  return { overlay: inherited, inherited: !!inherited };
+  const sourceId = Object.keys(spritesheet.appearances).find(
+    (id) =>
+      Object.keys(spritesheet.appearanceInfo?.[id]?.variableOverlay?.spriteLabels ?? {}).length > 0,
+  );
+  if (!sourceId) {
+    return { overlay: own, inherited: false };
+  }
+  const source = spritesheet.appearanceInfo![sourceId]!;
+  const visibleVariables = own?.visibleVariables ?? {};
+  // A variable this appearance already shows Above isn't painted on too.
+  const labels = Object.fromEntries(
+    Object.entries(source.variableOverlay!.spriteLabels!).filter(([id]) => !visibleVariables[id]),
+  );
+  return {
+    overlay: {
+      showVariables: own?.showVariables ?? false,
+      visibleVariables,
+      spriteLabels: moveSpriteLabels(
+        labels,
+        (info.anchor.x - source.anchor.x) * SQUARE,
+        (info.anchor.y - source.anchor.y) * SQUARE,
+        info.width * SQUARE,
+        info.height * SQUARE,
+      ),
+    },
+    inherited: true,
+  };
 }
 
 /**
