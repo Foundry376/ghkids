@@ -108,6 +108,116 @@ describe("Worlds API", () => {
       ]);
     });
 
+    /** Makes a world and every version of it `days` older, as if it was made and published then. */
+    async function age(world: World, days: number) {
+      await AppDataSource.query(
+        `UPDATE "worlds" SET "createdAt" = "createdAt" - make_interval(days => $1) WHERE "id" = $2`,
+        [days, world.id],
+      );
+      await AppDataSource.query(
+        `UPDATE "world_versions" SET "createdAt" = "createdAt" - make_interval(days => $1)
+         WHERE "worldId" = $2`,
+        [days, world.id],
+      );
+    }
+
+    it("lets newer games overtake older ones that were played more", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      const [classic, recent, brandNew] = await saveWorlds([
+        { name: "Classic", thumbnail: "#", userId: user.id, playCount: 5000, published: true },
+        { name: "Recent", thumbnail: "#", userId: user.id, playCount: 200, published: true },
+        { name: "Brand New", thumbnail: "#", userId: user.id, playCount: 3, published: true },
+      ]);
+      // 25x the plays of Recent is worth ~84 days; Classic is 150 days older.
+      await age(classic, 180);
+      await age(recent, 30);
+      await age(brandNew, 1);
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal([
+        "Recent",
+        "Classic",
+        "Brand New",
+      ]);
+    });
+
+    it("keeps a heavily played game above a newer one for a while", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      const [hit, newer] = await saveWorlds([
+        { name: "Hit", thumbnail: "#", userId: user.id, playCount: 5000, published: true },
+        { name: "Newer", thumbnail: "#", userId: user.id, playCount: 200, published: true },
+      ]);
+      await age(hit, 60);
+      await age(newer, 30);
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal(["Hit", "Newer"]);
+    });
+
+    it("counts age from the first publish, so republishing doesn't bump a game", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      const [old] = await saveWorlds([
+        { name: "Old", thumbnail: "#", userId: user.id, playCount: 50, published: true },
+        { name: "Fresh", thumbnail: "#", userId: user.id, playCount: 10, published: true },
+      ]);
+      await age(old, 365);
+      await publishWorld(old);
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal(["Fresh", "Old"]);
+    });
+
+    it("ages games published before versions existed from when they were made", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      const [classic] = await saveWorlds([
+        { name: "Classic", thumbnail: "#", userId: user.id, playCount: 5000, published: true },
+        { name: "Newcomer", thumbnail: "#", userId: user.id, playCount: 20, published: true },
+      ]);
+      // Made 400 days ago, but versions came in after, and the version they gave
+      // it is dated its last save, just before they did.
+      await AppDataSource.query(
+        `UPDATE "worlds" SET "createdAt" = NOW() - interval '400 days' WHERE "id" = $1`,
+        [classic.id],
+      );
+      await AppDataSource.query(
+        `UPDATE "world_versions" SET "createdAt" = '2026-11-17T00:00:00Z' WHERE "worldId" = $1`,
+        [classic.id],
+      );
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal(["Newcomer", "Classic"]);
+    });
+
+    it("ages games first published once versions existed from that publish", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      // Both first published the week after versions went out. Long Project was
+      // made long before; it has one more play, so it comes first only if it's
+      // aged from that publish rather than from when it was made.
+      const [longProject, quickOne] = await saveWorlds([
+        { name: "Long Project", thumbnail: "#", userId: user.id, playCount: 101, published: true },
+        { name: "Quick One", thumbnail: "#", userId: user.id, playCount: 100, published: true },
+      ]);
+      for (const [world, made] of [
+        [longProject, "2026-01-01T00:00:00Z"],
+        [quickOne, "2026-11-24T00:00:00Z"],
+      ] as const) {
+        await AppDataSource.query(`UPDATE "worlds" SET "createdAt" = $1 WHERE "id" = $2`, [
+          made,
+          world.id,
+        ]);
+        await AppDataSource.query(
+          `UPDATE "world_versions" SET "createdAt" = '2026-11-25T00:00:00Z' WHERE "worldId" = $1`,
+          [world.id],
+        );
+      }
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal([
+        "Long Project",
+        "Quick One",
+      ]);
+    });
+
     it("caps the page size", async () => {
       await seedPublished();
       const res = await request(app).get("/worlds/explore").query({ limit: 5000 }).expect(200);
