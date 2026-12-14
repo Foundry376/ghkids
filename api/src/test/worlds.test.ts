@@ -108,8 +108,12 @@ describe("Worlds API", () => {
       ]);
     });
 
-    /** Makes every version of a world `days` older, as if it was published then. */
+    /** Makes a world and every version of it `days` older, as if it was made and published then. */
     async function age(world: World, days: number) {
+      await AppDataSource.query(
+        `UPDATE "worlds" SET "createdAt" = "createdAt" - make_interval(days => $1) WHERE "id" = $2`,
+        [days, world.id],
+      );
       await AppDataSource.query(
         `UPDATE "world_versions" SET "createdAt" = "createdAt" - make_interval(days => $1)
          WHERE "worldId" = $2`,
@@ -161,6 +165,27 @@ describe("Worlds API", () => {
 
       const res = await request(app).get("/worlds/explore").expect(200);
       expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal(["Fresh", "Old"]);
+    });
+
+    it("ages games published before versions existed from when they were made", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      const [classic] = await saveWorlds([
+        { name: "Classic", thumbnail: "#", userId: user.id, playCount: 5000, published: true },
+        { name: "Newcomer", thumbnail: "#", userId: user.id, playCount: 20, published: true },
+      ]);
+      // Made 400 days ago, but versions came in after, and the version they gave
+      // it is dated its last save, just before they did.
+      await AppDataSource.query(
+        `UPDATE "worlds" SET "createdAt" = NOW() - interval '400 days' WHERE "id" = $1`,
+        [classic.id],
+      );
+      await AppDataSource.query(
+        `UPDATE "world_versions" SET "createdAt" = '2026-12-01T00:00:00Z' WHERE "worldId" = $1`,
+        [classic.id],
+      );
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal(["Newcomer", "Classic"]);
     });
 
     it("caps the page size", async () => {

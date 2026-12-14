@@ -83,10 +83,22 @@ const EXPLORE_DAYS_PER_TENFOLD_PLAYS = 60;
  * which would sink a game its author worked on for a while before sharing,
  * and not its latest publish, which would let republishing bump a game back up.
  * Versions are kept, so the earliest one is the first publish.
+ *
+ * Except for games published before versions existed: AddWorldVersions gave
+ * each one a version dated its last save, since authors edited published games
+ * in place, so a years-old game saved just before then would look new. Those
+ * versions are the only ones dated before that migration went out (every real
+ * publish came after), and for them the game's creation is the best guess.
  */
+const VERSIONS_RELEASED_AT = "2026-12-03T22:29:31Z";
+const FIRST_PUBLISHED_AT = `(CASE
+  WHEN "firstVersion"."firstPublishedAt" < '${VERSIONS_RELEASED_AT}'::timestamptz
+  THEN world."createdAt"
+  ELSE "firstVersion"."firstPublishedAt"
+END)`;
 const EXPLORE_SCORE = `(
   LOG(world."playCount"::float8 + 1)
-  - EXTRACT(EPOCH FROM (NOW() - "firstVersion"."firstPublishedAt"))
+  - EXTRACT(EPOCH FROM (NOW() - ${FIRST_PUBLISHED_AT}))
     / ${86400 * EXPLORE_DAYS_PER_TENFOLD_PLAYS}
 )`;
 
