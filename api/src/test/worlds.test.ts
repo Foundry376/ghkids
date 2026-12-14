@@ -180,12 +180,42 @@ describe("Worlds API", () => {
         [classic.id],
       );
       await AppDataSource.query(
-        `UPDATE "world_versions" SET "createdAt" = '2026-12-01T00:00:00Z' WHERE "worldId" = $1`,
+        `UPDATE "world_versions" SET "createdAt" = '2026-11-17T00:00:00Z' WHERE "worldId" = $1`,
         [classic.id],
       );
 
       const res = await request(app).get("/worlds/explore").expect(200);
       expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal(["Newcomer", "Classic"]);
+    });
+
+    it("ages games first published once versions existed from that publish", async () => {
+      const { user } = await createTestUser("testuser", "password123");
+      // Both first published the week after versions went out. Long Project was
+      // made long before; it has one more play, so it comes first only if it's
+      // aged from that publish rather than from when it was made.
+      const [longProject, quickOne] = await saveWorlds([
+        { name: "Long Project", thumbnail: "#", userId: user.id, playCount: 101, published: true },
+        { name: "Quick One", thumbnail: "#", userId: user.id, playCount: 100, published: true },
+      ]);
+      for (const [world, made] of [
+        [longProject, "2026-01-01T00:00:00Z"],
+        [quickOne, "2026-11-24T00:00:00Z"],
+      ] as const) {
+        await AppDataSource.query(`UPDATE "worlds" SET "createdAt" = $1 WHERE "id" = $2`, [
+          made,
+          world.id,
+        ]);
+        await AppDataSource.query(
+          `UPDATE "world_versions" SET "createdAt" = '2026-11-25T00:00:00Z' WHERE "worldId" = $1`,
+          [world.id],
+        );
+      }
+
+      const res = await request(app).get("/worlds/explore").expect(200);
+      expect(res.body.map((w: { name: string }) => w.name)).to.deep.equal([
+        "Long Project",
+        "Quick One",
+      ]);
     });
 
     it("caps the page size", async () => {

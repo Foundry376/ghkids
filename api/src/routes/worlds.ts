@@ -89,8 +89,10 @@ const EXPLORE_DAYS_PER_TENFOLD_PLAYS = 60;
  * in place, so a years-old game saved just before then would look new. Those
  * versions are the only ones dated before that migration went out (every real
  * publish came after), and for them the game's creation is the best guess.
+ * It went out with the production deploy of b95da22, which started at this
+ * time; migrations run when the app starts.
  */
-const VERSIONS_RELEASED_AT = "2026-12-03T22:29:31Z";
+const VERSIONS_RELEASED_AT = "2026-11-18T16:36:12Z";
 const FIRST_PUBLISHED_AT = `(CASE
   WHEN "firstVersion"."firstPublishedAt" < '${VERSIONS_RELEASED_AT}'::timestamptz
   THEN world."createdAt"
